@@ -1,9 +1,9 @@
 """Per-user rate limiting backed by Redis (fixed windows).
 
-Each user gets a counter per window, e.g. rl:chat_min:<user_id>:<window>.
+Supports both standard redis:// (local/Render Valkey) and TLS rediss:// (Upstash).
 INCR + EXPIRE run in one transaction, so a counter can never be left without
-an expiry. If Redis is down, requests are allowed (fail open) and a warning is
-logged, so a Redis outage doesn't take the whole app down.
+an expiry. If Redis is unconfigured or down, requests are allowed (fail open)
+and a warning is logged, so a Redis outage doesn't take the whole app down.
 """
 import logging
 import time
@@ -12,28 +12,42 @@ import redis.asyncio as redis
 import structlog
 from fastapi import Depends, HTTPException, Request
 
-from auth import get_current_user
+from auth import current_user
 from config import settings
-from db.models import User
 
 logger = logging.getLogger("interview_coach.ratelimit")
 
-redis_client = redis.from_url(settings.redis_url, decode_responses=True)
+_redis_url = settings.redis_url.strip()
+redis_client = (
+    redis.from_url(
+        _redis_url,
+        decode_responses=True,
+        socket_connect_timeout=3,
+        socket_timeout=3,
+    )
+    if _redis_url
+    else None
+)
+if redis_client is None:
+    logger.warning("REDIS_URL is not set; rate limiting will fail open.")
 
 
 def rate_limit(name: str, limit: int, window_seconds: int, message: str):
-    """Builds a FastAPI dependency that returns the logged-in user, or raises 429."""
+    """Builds a FastAPI dependency that returns the Neon Auth claims, or raises 429."""
 
     async def dependency(
         request: Request,
-        user: User = Depends(get_current_user),
-    ) -> User:
-        # Attach the user to this request's logs.
-        request.state.user_id = str(user.id)
-        structlog.contextvars.bind_contextvars(user_id=str(user.id))
+        user: dict = Depends(current_user),
+    ) -> dict:
+        user_id = str(user["sub"])
+        request.state.user_id = user_id
+        structlog.contextvars.bind_contextvars(user_id=user_id)
+
+        if redis_client is None:
+            return user
 
         now = int(time.time())
-        key = f"rl:{name}:{user.id}:{now // window_seconds}"
+        key = f"rl:{name}:{user_id}:{now // window_seconds}"
         try:
             async with redis_client.pipeline(transaction=True) as pipe:
                 pipe.incr(key)
