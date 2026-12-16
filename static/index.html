@@ -1188,6 +1188,7 @@
     const base = await ensureAuthConfig();
     const res = await fetch(`${base}/token`, {
       method: "GET",
+      credentials: "include",
       headers: { Authorization: `Bearer ${sessionToken}` },
     });
     if (!res.ok) return null;
@@ -1284,12 +1285,14 @@
       if (authMode === "register") {
         res = await fetch(`${base}/sign-up/email`, {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name, email, password }),
         });
       } else {
         res = await fetch(`${base}/sign-in/email`, {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
         });
@@ -1365,6 +1368,7 @@
       try {
         await fetch(`${neonAuthBase}/sign-out`, {
           method: "POST",
+          credentials: "include",
           headers: { Authorization: `Bearer ${activeSession}` },
         });
       } catch (_) {}
