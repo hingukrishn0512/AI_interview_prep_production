@@ -878,6 +878,13 @@
           <button type="button" class="auth-tab-btn" id="tab-register">Sign up</button>
         </div>
 
+        <div class="auth-field" id="auth-name-field" style="display:none;">
+          <label for="auth-name">Full name</label>
+          <div class="auth-input-wrapper">
+            <input id="auth-name" type="text" placeholder="Your name" autocomplete="name">
+          </div>
+        </div>
+
         <div class="auth-field">
           <label for="auth-email">Email address</label>
           <div class="auth-input-wrapper">
@@ -958,14 +965,23 @@
 </div>
 
 <script>
-  // Pointed to your live Render backend for fast, lag-free Vercel CDN delivery
-  const API_BASE = "https://ai-interview-prep-production-lrvm.onrender.com";
+  // Set this to your new Render backend URL when hosting static/ on Vercel
+  // (e.g. "https://your-new-service.onrender.com"). Localhost and Render-hosted
+  // pages automatically use same-origin ("").
+  const RENDER_API_URL = "";
+  const IS_LOCAL = ["localhost", "127.0.0.1", ""].includes(window.location.hostname);
+  const IS_RENDER = window.location.hostname.endsWith(".onrender.com");
+  const API_BASE = (IS_LOCAL || IS_RENDER || !RENDER_API_URL) ? "" : RENDER_API_URL.replace(/\/+$/, "");
   const MAX_RESUME_BYTES = 5 * 1024 * 1024;
   const TOKEN_KEY = "coach_token";
+  const SESSION_TOKEN_KEY = "coach_neon_session_token";
   const ACTIVE_THREAD_KEY = "coach_active_thread";
   const ACTIVE_TITLE_KEY = "coach_active_title";
 
+  let neonAuthBase = (window.__NEON_AUTH_URL__ || "").replace(/\/+$/, "");
   let token = null;
+  let sessionToken = null;
+  let refreshPromise = null;
   let userEmail = null;
   let threadId = null;
   let busy = false;
@@ -1001,6 +1017,8 @@
   const authSubheading = document.getElementById("auth-subheading");
   const tabLogin = document.getElementById("tab-login");
   const tabRegister = document.getElementById("tab-register");
+  const authNameField = document.getElementById("auth-name-field");
+  const authName = document.getElementById("auth-name");
   const authEmail = document.getElementById("auth-email");
   const authPassword = document.getElementById("auth-password");
   const authSubmit = document.getElementById("auth-submit");
@@ -1075,6 +1093,7 @@
   tabLogin.addEventListener("click", () => setAuthMode("login"));
   tabRegister.addEventListener("click", () => setAuthMode("register"));
   authSubmit.addEventListener("click", submitAuth);
+  authName.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
   authEmail.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
   authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
 
@@ -1141,16 +1160,79 @@
     }
   }
 
+  async function ensureAuthConfig() {
+    if (neonAuthBase) return neonAuthBase;
+    const res = await fetch(`${API_BASE}/auth/config`);
+    if (!res.ok) throw new Error("Couldn't load authentication configuration.");
+    const cfg = await res.json();
+    neonAuthBase = (cfg.neon_auth_url || "").replace(/\/+$/, "");
+    if (!neonAuthBase) throw new Error("NEON_AUTH_URL is not configured on the server.");
+    return neonAuthBase;
+  }
+
+  function parseJwtExp(jwtToken) {
+    try {
+      const parts = String(jwtToken).split(".");
+      if (parts.length !== 3) return 0;
+      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+      const payload = JSON.parse(atob(b64 + pad));
+      return Number(payload.exp || 0);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  async function fetchJwtFromSessionToken() {
+    if (!sessionToken) return null;
+    const base = await ensureAuthConfig();
+    const res = await fetch(`${base}/token`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.token) return null;
+    token = data.token;
+    localStorage.setItem(TOKEN_KEY, token);
+    return token;
+  }
+
+  async function ensureFreshJwt(forceRefresh = false) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!forceRefresh && token && parseJwtExp(token) > nowSec + 60) {
+      return token;
+    }
+    if (!sessionToken) return null;
+    if (!refreshPromise) {
+      refreshPromise = fetchJwtFromSessionToken().finally(() => {
+        refreshPromise = null;
+      });
+    }
+    return refreshPromise;
+  }
+
   function authHeaders(extra) {
     return Object.assign({ Authorization: `Bearer ${token}` }, extra || {});
   }
 
   async function authFetch(url, opts = {}) {
-    opts.headers = authHeaders(opts.headers);
-    const res = await fetch(url, opts);
-    if (res.status === 401) {
+    const activeJwt = await ensureFreshJwt(false);
+    if (!activeJwt) {
       forceLogin("Your session expired. Please log in again.");
       throw new AuthError("unauthorized");
+    }
+
+    let res = await fetch(url, { ...opts, headers: authHeaders(opts.headers) });
+    if (res.status === 401) {
+      const refreshed = await ensureFreshJwt(true);
+      if (refreshed) {
+        res = await fetch(url, { ...opts, headers: authHeaders(opts.headers) });
+      }
+      if (res.status === 401) {
+        forceLogin("Your session expired. Please log in again.");
+        throw new AuthError("unauthorized");
+      }
     }
     return res;
   }
@@ -1160,6 +1242,8 @@
       const body = await res.json();
       if (typeof body.detail === "string") return body.detail;
       if (Array.isArray(body.detail) && body.detail[0]?.msg) return body.detail[0].msg;
+      if (typeof body.message === "string") return body.message;
+      if (typeof body.error === "string") return body.error;
     } catch (_) {}
     return fallback;
   }
@@ -1169,6 +1253,8 @@
     const isReg = authMode === "register";
     tabLogin.classList.toggle("active", !isReg);
     tabRegister.classList.toggle("active", isReg);
+    authNameField.style.display = isReg ? "flex" : "none";
+    authPassword.setAttribute("autocomplete", isReg ? "new-password" : "current-password");
     authSubmit.textContent = isReg ? "Create account" : "Log in";
     authHeading.textContent = isReg ? "Create your account" : "AI Prep Coach";
     authSubheading.textContent = isReg ? "Sign up to start practicing and access your saved sessions." : "Sign in to start practicing with your calibrated coach.";
@@ -1176,8 +1262,13 @@
   }
 
   async function submitAuth() {
+    const name = authName.value.trim();
     const email = authEmail.value.trim();
     const password = authPassword.value;
+    if (authMode === "register" && !name) {
+      showError(authError, "Please enter your name.");
+      return;
+    }
     if (!email || !password) {
       showError(authError, "Please enter your email and password.");
       return;
@@ -1188,30 +1279,43 @@
     authError.style.display = "none";
 
     try {
+      const base = await ensureAuthConfig();
       let res;
       if (authMode === "register") {
-        res = await fetch(`${API_BASE}/auth/register`, {
+        res = await fetch(`${base}/sign-up/email`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password }),
+        });
+      } else {
+        res = await fetch(`${base}/sign-in/email`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
-        });
-      } else {
-        res = await fetch(`${API_BASE}/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ username: email, password }),
         });
       }
 
       if (!res.ok) throw new Error(await readError(res, "Couldn't sign you in."));
 
       const data = await res.json();
-      token = data.access_token;
-      localStorage.setItem(TOKEN_KEY, token);
-      userEmail = email.toLowerCase();
+      if (!data?.token) throw new Error("Missing session token from Neon Auth.");
+      sessionToken = data.token;
+      localStorage.setItem(SESSION_TOKEN_KEY, sessionToken);
+
+      const jwt = await fetchJwtFromSessionToken();
+      if (!jwt) throw new Error("Couldn't obtain API access token.");
+
+      // Sync user record in backend DB and verify JWT end-to-end
+      const meRes = await authFetch(`${API_BASE}/auth/me`);
+      if (!meRes.ok) throw new Error(await readError(meRes, "Couldn't verify session."));
+      const me = await meRes.json();
+
+      userEmail = (me.email || email).toLowerCase();
       authPassword.value = "";
-      enterApp();
+      authName.value = "";
+      await enterApp();
     } catch (err) {
+      if (err instanceof AuthError) return;
       showError(authError, err.message);
     } finally {
       authSubmit.disabled = false;
@@ -1243,8 +1347,10 @@
 
   function forceLogin(msg) {
     token = null;
+    sessionToken = null;
     userEmail = null;
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(SESSION_TOKEN_KEY);
     localStorage.removeItem(ACTIVE_THREAD_KEY);
     localStorage.removeItem(ACTIVE_TITLE_KEY);
     clearChatUI();
@@ -1252,7 +1358,18 @@
     if (msg) showError(authError, msg);
   }
 
-  function logout() { forceLogin(); }
+  async function logout() {
+    const activeSession = sessionToken;
+    forceLogin();
+    if (neonAuthBase && activeSession) {
+      try {
+        await fetch(`${neonAuthBase}/sign-out`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${activeSession}` },
+        });
+      } catch (_) {}
+    }
+  }
 
   // Load and render ChatGPT Sidebar Recents
   async function loadSidebarSessions() {
@@ -1655,11 +1772,16 @@
   // App init
   (async function init() {
     showView("auth");
-    const saved = localStorage.getItem(TOKEN_KEY);
-    if (!saved) return;
-    token = saved;
     try {
-      const res = await fetch(`${API_BASE}/auth/me`, { headers: authHeaders() });
+      await ensureAuthConfig();
+    } catch (_) {}
+
+    token = localStorage.getItem(TOKEN_KEY);
+    sessionToken = localStorage.getItem(SESSION_TOKEN_KEY);
+    if (!token && !sessionToken) return;
+
+    try {
+      const res = await authFetch(`${API_BASE}/auth/me`);
       if (res.ok) {
         const me = await res.json();
         userEmail = me.email;
@@ -1670,6 +1792,7 @@
     } catch (_) {
       showView("auth");
       token = null;
+      sessionToken = null;
     }
   })();
 </script>

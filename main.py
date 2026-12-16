@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import structlog
 
 
-from auth import router as auth_router, get_current_user
+from auth import router as auth_router, current_user, ensure_user_record
 from config import settings
 from db.models import User, ChatSession, Message
 from db.session import get_db
@@ -52,9 +52,9 @@ def _load_in_background():
     try:
         import project_raw
 
-        # CHECKPOINT_URL (plain postgresql://) wins if set in .env; otherwise it
-        # is derived from DATABASE_URL, so there is only one URL to keep in sync.
-        checkpoint_url = os.getenv("CHECKPOINT_URL") or settings.sync_database_url
+        # CHECKPOINT_URL (if set) overrides DATABASE_URL; both are normalized to
+        # plain postgresql:// with sslmode=require for psycopg.
+        checkpoint_url = settings.sync_database_url
 
         graph = project_raw.create_graph(checkpoint_url)
 
@@ -186,15 +186,16 @@ def cleanup_old_sessions():
         logger.warning("Automatic checkpoint cleanup skipped: %s", e)
 
 
-async def get_owned_session(db: AsyncSession, thread_id: str, user: User) -> ChatSession:
-    """Returns the session only if it belongs to this user, otherwise 404.
+async def get_owned_session(db: AsyncSession, thread_id: str, user_sub: str) -> ChatSession:
+    """Returns the session only if it belongs to this user (sub UUID), otherwise 404.
     Using 404 (not 403) means users can't probe for other people's session IDs."""
     try:
         sid = uuid.UUID(thread_id)
+        uid = uuid.UUID(str(user_sub))
     except ValueError:
         raise HTTPException(status_code=404, detail="Session not found.")
     row = await db.scalar(
-        select(ChatSession).where(ChatSession.id == sid, ChatSession.user_id == user.id)
+        select(ChatSession).where(ChatSession.id == sid, ChatSession.user_id == uid)
     )
     if not row:
         raise HTTPException(status_code=404, detail="Session not found.")
@@ -415,7 +416,7 @@ async def start_session(
     company_name: str = Form(...),
     role: str = Form(...),
     resume: UploadFile = File(...),
-    user: User = Depends(session_per_hour),
+    user: dict = Depends(session_per_hour),
     db: AsyncSession = Depends(get_db),
 ):
     """Creates a new conversation session for the logged-in user.
@@ -494,10 +495,11 @@ async def start_session(
 
     # Only create the DB row after everything else succeeded, so failures leave no orphan rows
     try:
+        user_id = await ensure_user_record(db, user)
         db.add(
             ChatSession(
                 id=uuid.UUID(thread_id),
-                user_id=user.id,
+                user_id=user_id,
                 title=f"{role} @ {company_name}"[:200],
             )
         )
@@ -514,11 +516,11 @@ async def start_session(
 @app.delete("/session/{thread_id}")
 async def end_session(
     thread_id: str,
-    user: User = Depends(get_current_user),
+    user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Deletes persisted resume/graph state. The separate DB chat history is kept."""
-    await get_owned_session(db, thread_id, user)
+    await get_owned_session(db, thread_id, user["sub"])
     require_ready()
     await asyncio.to_thread(drop_thread, thread_id)
     return {"status": "ok"}
@@ -527,11 +529,11 @@ async def end_session(
 @app.delete("/sessions/{thread_id}")
 async def delete_session(
     thread_id: str,
-    user: User = Depends(get_current_user),
+    user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Deletes the chat session, all of its messages, and any checkpoint/resume data."""
-    session_row = await get_owned_session(db, thread_id, user)
+    session_row = await get_owned_session(db, thread_id, user["sub"])
     require_ready()
     session_id = session_row.id
     await asyncio.to_thread(drop_thread, thread_id)
@@ -544,7 +546,7 @@ async def delete_session(
 @app.post("/chat", response_model=ChatResponse, dependencies=[Depends(chat_per_day)])
 async def chat(
     payload: ChatRequest,
-    user: User = Depends(chat_per_minute),
+    user: dict = Depends(chat_per_minute),
     db: AsyncSession = Depends(get_db),
 ):
     """Sends one user message into one of the caller's sessions and returns the answer."""
@@ -555,7 +557,7 @@ async def chat(
     if not user_text:
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
-    session_row = await get_owned_session(db, payload.thread_id, user)
+    session_row = await get_owned_session(db, payload.thread_id, user["sub"])
     session_id = session_row.id
     # Release the DB connection now, so it isn't held open during the slow LLM call
     await db.rollback()
@@ -646,12 +648,13 @@ async def chat(
 
 @app.get("/sessions")
 async def list_sessions(
-    user: User = Depends(get_current_user),
+    user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    uid = uuid.UUID(str(user["sub"]))
     rows = await db.scalars(
         select(ChatSession)
-        .where(ChatSession.user_id == user.id)
+        .where(ChatSession.user_id == uid)
         .order_by(ChatSession.created_at.desc())
     )
     return [{"id": str(s.id), "title": s.title, "created_at": s.created_at} for s in rows]
@@ -660,11 +663,11 @@ async def list_sessions(
 @app.get("/sessions/{thread_id}/status")
 async def session_status(
     thread_id: str,
-    user: User = Depends(get_current_user),
+    user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Reports whether this owned session still has resume/checkpoint data."""
-    await get_owned_session(db, thread_id, user)
+    await get_owned_session(db, thread_id, user["sub"])
     require_ready()
     config = {"configurable": {"thread_id": thread_id}}
     try:
@@ -679,10 +682,10 @@ async def session_status(
 @app.get("/sessions/{thread_id}/messages")
 async def session_messages(
     thread_id: str,
-    user: User = Depends(get_current_user),
+    user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    s = await get_owned_session(db, thread_id, user)
+    s = await get_owned_session(db, thread_id, user["sub"])
     rows = await db.scalars(
         select(Message).where(Message.session_id == s.id).order_by(Message.created_at)
     )

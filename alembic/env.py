@@ -11,7 +11,7 @@ from config import settings
 from db.models import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.async_database_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -29,6 +29,8 @@ LANGGRAPH_TABLES = {
 
 
 def include_object(obj, name, type_, reflected, compare_to):
+    if getattr(obj, "schema", None) == "neon_auth":
+        return False
     if type_ == "table" and name in LANGGRAPH_TABLES:
         return False
     return True
@@ -61,6 +63,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args={"statement_cache_size": 0},
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

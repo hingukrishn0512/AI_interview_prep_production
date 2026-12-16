@@ -898,10 +898,15 @@ def create_graph(checkpoint_url: str):
     graph.add_edge("behavioral_node", END)
     graph.add_edge("general_chat_node", END)
 
-    # PostgreSQL connection pool
+    # PostgreSQL connection pool tuned for serverless/pooled free-tier Postgres
+    # (Neon, Supabase pooler): check_connection + max_lifetime handle scale-to-zero
+    # idle disconnects cleanly, and prepare_threshold=0 supports PgBouncer.
     _pool = ConnectionPool(
         conninfo=checkpoint_url,
-        max_size=10,
+        min_size=1,
+        max_size=5,
+        max_lifetime=300,
+        check=ConnectionPool.check_connection,
         kwargs={
             "autocommit": True,
             "prepare_threshold": 0,
