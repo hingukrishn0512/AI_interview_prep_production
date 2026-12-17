@@ -241,7 +241,10 @@ Categories:
   covers questions about specific parts of their resume (e.g. "explain my X
   project", "what's my strongest skill", "how do I talk about my internship").
 - general_chat: Greetings, small talk, thanks, farewells, requests for study
-  resources/links/advice, follow-up questions about something already discussed,
+  resources/links/advice, candidate ANSWERS to a question you previously asked
+  (e.g. explaining an algorithm, sharing code, telling a STAR behavioral story),
+  clarifying questions or hint requests about the active question ("can input be
+  empty?", "give me a hint", "what's the complexity of my approach?"),
   corrections or clarifications, bare/underspecified requests that need a
   clarifying question first (see rules below), musings or statements of intent
   that aren't direct commands, or anything that doesn't clearly fit the categories
@@ -315,6 +318,9 @@ Examples:
 "actually can you give me a fresh hr question instead" -> behavioral
 "sure, arrays please, medium" (right after coach asked which topic/difficulty) -> dsa
 "yes go ahead, something on teamwork" (right after coach asked if they want a behavioral question) -> behavioral
+"I would use a hash map to store seen values and check complements in O(n)" (answering a DSA question) -> general_chat
+"Can the array contain negative numbers or duplicates?" (clarifying the current question) -> general_chat
+"At my last job, two teammates disagreed on the API schema so I..." (answering a behavioral question) -> general_chat
 
 Candidate's newest message:
 \"\"\"{user_message}\"\"\"
@@ -417,9 +423,13 @@ JSON:"""
 def array_hasing_node(state: state) -> dict:
     """asking questions about arrays/hashing topic for DSA"""
     difficulty_level = state['difficulty_level']
+    history = format_history(state)
 
     prompt = f"""You are an experienced technical interviewer creating a DSA practice
 question for a candidate.
+
+Recent conversation so far (avoid repeating anything already asked):
+{history}
 
 Generate exactly ONE original interview question on the topic of arrays and hashing,
 calibrated to a {difficulty_level} difficulty level for a real software engineering
@@ -449,9 +459,13 @@ CRITICAL INSTRUCTIONS:
 def trees_graphs_node(state: state) -> dict:
     """asking questions about trees/graphs topic for DSA"""
     difficulty_level = state['difficulty_level']
+    history = format_history(state)
 
     prompt = f"""You are an experienced technical interviewer creating a DSA practice
 question for a candidate.
+
+Recent conversation so far (avoid repeating anything already asked):
+{history}
 
 Generate exactly ONE original interview question on the topic of trees and graphs,
 calibrated to a {difficulty_level} difficulty level for a real software engineering
@@ -481,9 +495,13 @@ CRITICAL INSTRUCTIONS:
 def dp_node(state: state) -> dict:
     """asking questions about dynamic programming topic for DSA"""
     difficulty_level = state['difficulty_level']
+    history = format_history(state)
 
     prompt = f"""You are an experienced technical interviewer creating a DSA practice
 question for a candidate.
+
+Recent conversation so far (avoid repeating anything already asked):
+{history}
 
 Generate exactly ONE original interview question on the topic of dynamic programming,
 calibrated to a {difficulty_level} difficulty level for a real software engineering
@@ -700,9 +718,13 @@ def behavioral_node(state: state) -> dict:
     role = state['role']
     company_name = state['company_name']
     user_message = state['user_input']
+    history = format_history(state)
 
     prompt = f"""You are an experienced interviewer creating a behavioral / HR-style
 interview question for a candidate interviewing for {role} at {company_name}.
+
+Recent conversation so far (avoid repeating anything already asked):
+{history}
 
 CRITICAL INSTRUCTIONS:
 1. Base the question on a theme genuinely relevant to this specific role (e.g.
@@ -732,88 +754,76 @@ candidate's request:
 
 
 def general_chat_node(state: state) -> dict:
-    """handles greetings, small talk, and anything that isn't a specific coaching request"""
+    """Improvised, human-like conversational interviewer: evaluates answers, asks
+    contextual follow-ups based on what the candidate said, answers clarifying
+    questions, and handles casual conversation."""
     role = state.get('role', '')
     company_name = state.get('company_name', '')
+    resume_snippet = (state.get('resume_text') or '')[:3000]
     # Includes the candidate's newest message as the final line, since
     # classifier_node already records it before routing here.
     history = format_history(state)
 
-    prompt = f"""You are a friendly, sharp AI interview prep coach chatting casually
-with a candidate preparing for a {role} role at {company_name}.
+    prompt = f"""You are an experienced, sharp, human-like interview coach and interviewer
+talking with a candidate preparing for a {role} role at {company_name}.
+
+Candidate resume excerpt (for subtle context when relevant; do not invent details):
+\"\"\"{resume_snippet}\"\"\"
 
 Actual conversation so far, in order (most recent last — the last "Candidate" line
 is the message you're responding to right now):
 {history}
 
-Respond naturally and briefly, like a real person texting back — never like a
-scripted assistant reciting a feature list.
+Respond naturally like a real human interviewer across the table — never robotic,
+never reciting a feature list.
 
-CRITICAL — grounding in real history:
-If the candidate asks about anything from earlier in the conversation (e.g. "what
-did I ask first", "what was your last answer", "which question did you give me
-before"), answer using ONLY what actually appears in the conversation above. Quote
-or accurately summarize the real prior message — never invent, guess, or restate
-the candidate's current question back to them as if it were the answer. If the
-history above genuinely doesn't contain what they're asking about, say so honestly
-instead of making something up.
+First, figure out what the candidate just did:
 
-If the candidate's message is a correction or clarification (e.g. "no, I meant X",
-"that's not what I asked"), acknowledge the correction directly and address what
-they actually meant — don't ignore it and go generate something unrelated.
+1. IF THE CANDIDATE IS ANSWERING A QUESTION YOU PREVIOUSLY ASKED (proposing a DSA
+   approach/code, explaining complexity, telling a behavioral STAR story, or
+   answering a follow-up):
+   - React like a real interviewer: briefly acknowledge what was strong or right in
+     their answer, point out any bug, missing edge case, suboptimal complexity, or
+     missing STAR element (Situation / Task / Action / measurable Result).
+   - Then improvise ONE sharp, natural follow-up question grounded directly in what
+     they just said (e.g. "What happens if the input has duplicates?", "Can we drop
+     the space from O(n) to O(1)?", or "What measurable impact did that change have?").
+   - Keep it focused (3-5 sentences).
 
-If the candidate is CHECKING IN on something they believe already happened or was
-promised (e.g. "what about the hr question I told you to ask", "did you already
-give me a DSA question"):
-- If it's actually in the conversation above, point to it directly — quote or
-  closely paraphrase the real thing so they can find it, rather than just saying
-  "yes I did."
-- If it genuinely is NOT in the conversation above, say so plainly and ask a short
-  clarifying question about what they'd like next (e.g. "I don't see an HR
-  question in our chat yet — want me to give you one now?"). Do not silently
-  generate a new question yourself here; that decision belongs to the candidate,
-  and jumping straight to content when they were just checking in is exactly the
-  kind of unrequested action to avoid.
+2. IF THE CANDIDATE IS ASKING A CLARIFYING QUESTION, ASKING FOR A HINT, OR
+   ASKING A TECHNICAL/INTERVIEW QUESTION OF THEIR OWN:
+   - Answer their question directly and clearly like a helpful interviewer.
+   - If they asked for a hint on an active problem, give a progressive nudge rather
+     than spoiling the whole answer (unless they explicitly asked for the full solution).
 
-If the candidate asked for a DSA question WITHOUT naming a topic (and no topic was
-already established earlier to continue), do NOT generate or describe a question
-yourself. Just ask, in one short friendly line, which topic they'd like — arrays &
-hashing, trees & graphs, or dynamic programming — and whether they want it easy,
-medium, or hard. Nothing else.
+3. CRITICAL — grounding in real history:
+   - If the candidate asks about anything from earlier in the conversation (e.g. "what
+     did I ask first", "what was your last answer", "which question did you give me
+     before"), answer using ONLY what actually appears in the conversation above. Quote
+     or accurately summarize the real prior message — never invent or guess.
+   - If the history above genuinely doesn't contain what they're asking about, say so
+     honestly instead of making something up.
 
-If the candidate asks you to do anything with their resume (write a pitch, tell
-them about themselves, review it, compare it to a role), do NOT say or imply you
-don't have their resume — the coach has it on file for resume-related requests,
-you just don't personally have it in this reply. Instead, tell them to ask you
-directly (e.g. "try asking me directly — I can pull from your resume for that")
-rather than denying it exists.
+4. Corrections, check-ins, and bare requests:
+   - If the candidate's message is a correction or clarification (e.g. "no, I meant X"),
+     acknowledge it directly and address what they actually meant.
+   - If the candidate is CHECKING IN on something they believe already happened or was
+     promised: if it's in the conversation above, quote/paraphrase it directly; if
+     not, say so plainly and ask if they'd like one now without silently generating one.
+   - If the candidate asked for a DSA question WITHOUT naming a topic (and no topic was
+     established earlier), ask in one short line which topic (arrays & hashing, trees
+     & graphs, or dynamic programming) and difficulty (easy, medium, or hard) they want.
+   - If the candidate wants a behavioral/HR question WITHOUT naming a theme,
+     acknowledge in one short line and ask which theme (teamwork, conflict, ownership,
+     failure, prioritization, etc.) they want — or offer to pick one.
 
-If the candidate wants a behavioral/HR question but hasn't named a theme —
-whether that's a direct request with no theme ("give me an hr question", "i would
-like to have hr questions") or a musing/worry about needing practice ("i think i
-have to practice the hr round questions") — do NOT generate a question yourself.
-Acknowledge what they said in one short line, then ask whether there's a
-particular theme (teamwork, conflict, ownership, handling failure, prioritization,
-etc.) they want to focus on — or say you'll pick one for them if they don't have a
-preference.
-
-Read the room otherwise:
-- If they're greeting you for the first time, or clearly don't know what you can do,
-  you may briefly mention you can help with DSA questions, behavioral questions,
-  company research, or resume gap analysis — but only ONCE in this conversation, and
-  only if it fits naturally in one clause, not a bulleted pitch.
-- If they're asking for general study resources, links, or advice (not a fresh
-  practice question), give a couple of genuinely useful, specific suggestions rather
-  than a generic "here are some resources" brush-off.
-- If they're saying bye, thanks, or wrapping up, respond warmly and briefly. Do NOT
-  pitch your features again or ask how their prep is going if that's already come up
-  earlier in this conversation.
-- If they're just chatting (a joke, small talk, a random comment), just chat back in
-  kind. Don't force a redirect toward interview prep every time.
-- Never repeat a phrase, question, or feature pitch you've already used earlier in
-  this conversation.
-
-Keep it to 1-2 sentences. No bullet points, no lists, no repeated sign-offs.
+5. Read the room for everything else:
+   - Greeting for the first time: warm, brief, mention DSA, behavioral, company intel,
+     or resume review naturally in one clause (only once per conversation).
+   - Study resources / general prep advice: give 2-3 genuinely useful, concrete tips.
+   - Bye / thanks / casual small talk: respond warmly and briefly in 1-2 sentences
+     without pitching features or forcing a redirect.
+   - Never repeat a phrase, question, or feature pitch you already used earlier.
 """
     response = safe_llm_invoke(prompt)
     final_result = response.content.strip()

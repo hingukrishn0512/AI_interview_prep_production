@@ -1,0 +1,527 @@
+import asyncio
+import logging
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+import interview_engine as ie
+from auth import current_user
+from db.models import ChatSession, InterviewTurn, MockInterview, ProctorEvent
+from db.session import get_db
+from ratelimit import chat_per_minute
+
+logger = logging.getLogger("interview_coach.interview_api")
+
+router = APIRouter(tags=["interview"])
+
+MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB (~several minutes of webm/opus speech)
+MAX_INTERVIEW_TURNS = 5
+SEVERITY_PENALTY = {"low": 4, "medium": 8, "high": 15}
+
+
+class StartInterviewIn(BaseModel):
+    session_id: str
+    interview_type: str = Field(default="mixed", pattern="^(mixed|technical|behavioral)$")
+
+
+class TtsIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=1500)
+
+
+class ProctorEventIn(BaseModel):
+    event_type: str = Field(..., min_length=1, max_length=50)
+    severity: str = Field(default="medium", pattern="^(low|medium|high)$")
+    detail: str | None = Field(default=None, max_length=255)
+    duration_ms: int | None = Field(default=None, ge=0, le=3600000)
+
+
+class ProctorBatchIn(BaseModel):
+    events: list[ProctorEventIn] = Field(..., min_length=1, max_length=50)
+
+
+def _parse_company_role_from_title(title: str) -> tuple[str, str]:
+    if " @ " in title:
+        role, company = title.split(" @ ", 1)
+        return company.strip(), role.strip()
+    return "Target Company", (title or "Software Engineer").strip()
+
+
+async def _load_session_context(session_row: ChatSession) -> tuple[str, str, str]:
+    """Pull company_name, role, resume_text from LangGraph checkpoint, falling back to session title."""
+    import main as app_main
+
+    company_name, role = _parse_company_role_from_title(session_row.title)
+    resume_text = ""
+
+    if app_main.is_ready():
+        try:
+            snapshot = await asyncio.to_thread(
+                app_main.compiled_graph.get_state,
+                {"configurable": {"thread_id": str(session_row.id)}},
+            )
+            if snapshot and snapshot.values:
+                company_name = snapshot.values.get("company_name") or company_name
+                role = snapshot.values.get("role") or role
+                resume_text = snapshot.values.get("resume_text") or ""
+        except Exception as e:
+            logger.warning("Could not read checkpoint context for %s: %s", session_row.id, e)
+
+    return company_name, role, resume_text
+
+
+async def _get_owned_interview(
+    db: AsyncSession,
+    interview_id: str,
+    user_sub: str,
+    with_children: bool = True,
+) -> MockInterview:
+    try:
+        iid = uuid.UUID(interview_id)
+        uid = uuid.UUID(str(user_sub))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+
+    stmt = select(MockInterview).where(MockInterview.id == iid, MockInterview.user_id == uid)
+    if with_children:
+        stmt = stmt.options(
+            selectinload(MockInterview.turns),
+            selectinload(MockInterview.proctor_events),
+            selectinload(MockInterview.session),
+        )
+    row = await db.scalar(stmt)
+    if not row:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    return row
+
+
+def _serialize_report(interview: MockInterview) -> dict:
+    turns = sorted(interview.turns or [], key=lambda t: t.turn_index)
+    events = sorted(interview.proctor_events or [], key=lambda e: e.occurred_at)
+    return {
+        "interview_id": str(interview.id),
+        "session_id": str(interview.session_id),
+        "interview_type": interview.interview_type,
+        "status": interview.status,
+        "question_count": interview.question_count,
+        "overall_score": interview.overall_score,
+        "correctness_score": interview.correctness_score,
+        "confidence_score": interview.confidence_score,
+        "communication_score": interview.communication_score,
+        "integrity_score": interview.integrity_score,
+        "summary_feedback": interview.summary_feedback,
+        "started_at": interview.started_at,
+        "ended_at": interview.ended_at,
+        "turns": [
+            {
+                "turn_index": t.turn_index,
+                "question_text": t.question_text,
+                "transcript": t.transcript,
+                "duration_sec": t.duration_sec,
+                "wpm": t.wpm,
+                "filler_count": t.filler_count,
+                "pause_count": t.pause_count,
+                "audio_stability": t.audio_stability,
+                "correctness_score": t.correctness_score,
+                "confidence_score": t.confidence_score,
+                "communication_score": t.communication_score,
+                "feedback_text": t.feedback_text,
+            }
+            for t in turns
+        ],
+        "proctor_events": [
+            {
+                "event_type": e.event_type,
+                "severity": e.severity,
+                "detail": e.detail,
+                "duration_ms": e.duration_ms,
+                "occurred_at": e.occurred_at,
+            }
+            for e in events
+        ],
+    }
+
+
+async def _finalize_interview(
+    db: AsyncSession,
+    interview: MockInterview,
+    company_name: str,
+    role: str,
+) -> dict:
+    turns = sorted(interview.turns or [], key=lambda t: t.turn_index)
+    events = sorted(interview.proctor_events or [], key=lambda e: e.occurred_at)
+    answered = [t for t in turns if t.transcript]
+
+    def _avg(vals: list[int | None]) -> int | None:
+        clean = [v for v in vals if v is not None]
+        return int(round(sum(clean) / len(clean))) if clean else None
+
+    corr = _avg([t.correctness_score for t in answered])
+    conf = _avg([t.confidence_score for t in answered])
+    comm = _avg([t.communication_score for t in answered])
+    integ = interview.integrity_score if interview.integrity_score is not None else 100
+
+    if answered:
+        c_val = corr if corr is not None else 60
+        cf_val = conf if conf is not None else 60
+        cm_val = comm if comm is not None else 60
+        overall = int(round(0.45 * c_val + 0.25 * cf_val + 0.20 * cm_val + 0.10 * integ))
+    else:
+        overall = None
+
+    turns_payload = [
+        {
+            "turn_index": t.turn_index,
+            "question_text": t.question_text,
+            "transcript": t.transcript,
+            "correctness_score": t.correctness_score,
+            "confidence_score": t.confidence_score,
+            "wpm": t.wpm,
+            "filler_count": t.filler_count,
+            "feedback_text": t.feedback_text,
+        }
+        for t in turns
+    ]
+    events_payload = [{"event_type": e.event_type, "severity": e.severity} for e in events]
+
+    await db.rollback()
+    try:
+        summary = await asyncio.to_thread(
+            ie.generate_final_summary, company_name, role, turns_payload, events_payload, integ
+        )
+    except Exception as e:
+        logger.warning("Final summary LLM failed: %s", e)
+        summary = "Interview completed. Review your per-question scores and speaking delivery metrics below."
+
+    interview.correctness_score = corr
+    interview.confidence_score = conf
+    interview.communication_score = comm
+    interview.overall_score = overall
+    interview.summary_feedback = summary
+    interview.status = "completed"
+    interview.ended_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(interview)
+    return _serialize_report(interview)
+
+
+@router.post("/interview/start")
+async def start_interview(
+    body: StartInterviewIn,
+    user: dict = Depends(chat_per_minute),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        sid = uuid.UUID(body.session_id)
+        uid = uuid.UUID(str(user["sub"]))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    session_row = await db.scalar(
+        select(ChatSession).where(ChatSession.id == sid, ChatSession.user_id == uid)
+    )
+    if not session_row:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    company_name, role, resume_text = await _load_session_context(session_row)
+    await db.rollback()
+
+    try:
+        opening_q = await asyncio.to_thread(
+            ie.generate_opening_question, company_name, role, resume_text, body.interview_type
+        )
+    except Exception as e:
+        logger.error("Failed to generate opening interview question: %s", e)
+        raise HTTPException(status_code=503, detail="Couldn't start the interview AI right now. Try again shortly.")
+
+    interview = MockInterview(
+        session_id=sid,
+        user_id=uid,
+        interview_type=body.interview_type,
+        status="in_progress",
+        question_count=1,
+        integrity_score=100,
+    )
+    db.add(interview)
+    await db.flush()
+
+    first_turn = InterviewTurn(
+        interview_id=interview.id,
+        turn_index=1,
+        question_text=opening_q,
+    )
+    db.add(first_turn)
+    await db.commit()
+
+    return {
+        "interview_id": str(interview.id),
+        "session_id": str(sid),
+        "interview_type": body.interview_type,
+        "company_name": company_name,
+        "role": role,
+        "turn_index": 1,
+        "max_turns": MAX_INTERVIEW_TURNS,
+        "question_text": opening_q,
+    }
+
+
+@router.post("/interview/tts")
+async def tts_audio(
+    body: TtsIn,
+    user: dict = Depends(current_user),
+):
+    try:
+        mp3_bytes = await asyncio.wait_for(ie.synthesize_speech(body.text), timeout=12.0)
+    except Exception as e:
+        logger.warning("Edge TTS unavailable: %s", e)
+        raise HTTPException(status_code=503, detail="Voice synthesis unavailable")
+
+    if not mp3_bytes:
+        raise HTTPException(status_code=503, detail="Empty audio output")
+    return Response(content=mp3_bytes, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/interview/{interview_id}/answer")
+async def submit_interview_answer(
+    interview_id: str,
+    audio: UploadFile | None = File(None),
+    transcript_override: str = Form(""),
+    duration_sec: float | None = Form(None),
+    audio_stability: int | None = Form(None),
+    user: dict = Depends(chat_per_minute),
+    db: AsyncSession = Depends(get_db),
+):
+    interview = await _get_owned_interview(db, interview_id, user["sub"])
+    if interview.status != "in_progress":
+        raise HTTPException(status_code=400, detail="This interview is already completed.")
+
+    turns = sorted(interview.turns or [], key=lambda t: t.turn_index)
+    if not turns:
+        raise HTTPException(status_code=400, detail="No active question found.")
+    active_turn = turns[-1]
+
+    company_name, role, resume_text = await _load_session_context(interview.session)
+    interview_type = interview.interview_type
+    active_turn_id = active_turn.id
+    active_turn_index = active_turn.turn_index
+    current_question = active_turn.question_text
+    turns_history = [
+        {"question_text": t.question_text, "transcript": t.transcript}
+        for t in turns[:-1]
+    ]
+
+    audio_bytes = b""
+    filename = "answer.webm"
+    if audio is not None:
+        audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1)
+        if len(audio_bytes) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio clip is too large (max 10 MB).")
+        filename = audio.filename or "answer.webm"
+
+    await db.rollback()
+
+    segments: list[dict] = []
+    whisper_duration = None
+    transcript = transcript_override.strip()
+
+    if audio_bytes:
+        try:
+            stt = await asyncio.to_thread(ie.transcribe_audio, audio_bytes, filename)
+            if stt["text"]:
+                transcript = stt["text"]
+            segments = stt["segments"]
+            whisper_duration = stt["duration"]
+        except Exception as e:
+            logger.error("Whisper transcription failed: %s", e)
+            if not transcript:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Speech transcription failed. Please try speaking again or type your answer.",
+                )
+
+    if not transcript:
+        raise HTTPException(status_code=400, detail="No speech or text detected in your answer.")
+
+    effective_dur = duration_sec if duration_sec and duration_sec > 0 else whisper_duration
+    metrics = ie.analyze_speech_delivery(transcript, segments, effective_dur, audio_stability)
+
+    try:
+        eval_res = await asyncio.to_thread(
+            ie.evaluate_and_respond,
+            company_name,
+            role,
+            resume_text,
+            interview_type,
+            turns_history,
+            current_question,
+            transcript,
+            metrics,
+            active_turn_index,
+            MAX_INTERVIEW_TURNS,
+        )
+    except Exception as e:
+        logger.error("Interview evaluation failed: %s", e)
+        raise HTTPException(status_code=503, detail="AI interviewer could not evaluate right now. Please try again.")
+
+    # Reload attached ORM objects cleanly after rollback + external calls.
+    interview = await _get_owned_interview(db, interview_id, user["sub"])
+    turn_row = next((t for t in interview.turns if t.id == active_turn_id), None)
+    if not turn_row:
+        raise HTTPException(status_code=404, detail="Interview turn not found.")
+
+    if eval_res["is_clarification"]:
+        # Candidate asked a question instead of answering; answer them without burning a turn.
+        turn_row.question_text = eval_res["spoken_reply"]
+        await db.commit()
+        return {
+            "is_clarification": True,
+            "transcript": transcript,
+            "metrics": metrics,
+            "correctness_score": None,
+            "confidence_score": metrics["confidence_score"],
+            "communication_score": eval_res["communication_score"],
+            "feedback": eval_res["feedback"],
+            "spoken_reply": eval_res["spoken_reply"],
+            "next_turn_index": active_turn_index,
+            "max_turns": MAX_INTERVIEW_TURNS,
+            "should_end": False,
+            "report": None,
+        }
+
+    turn_row.transcript = transcript
+    turn_row.duration_sec = metrics["duration_sec"]
+    turn_row.wpm = metrics["wpm"]
+    turn_row.filler_count = metrics["filler_count"]
+    turn_row.pause_count = metrics["pause_count"]
+    turn_row.audio_stability = metrics["audio_stability"]
+    turn_row.correctness_score = eval_res["correctness_score"]
+    turn_row.confidence_score = metrics["confidence_score"]
+    turn_row.communication_score = eval_res["communication_score"]
+    turn_row.feedback_text = eval_res["feedback"]
+
+    next_turn_index = active_turn_index
+    if not eval_res["should_end"]:
+        next_turn_index = active_turn_index + 1
+        interview.question_count = next_turn_index
+        db.add(
+            InterviewTurn(
+                interview_id=interview.id,
+                turn_index=next_turn_index,
+                question_text=eval_res["spoken_reply"],
+            )
+        )
+
+    await db.commit()
+
+    report = None
+    if eval_res["should_end"]:
+        interview = await _get_owned_interview(db, interview_id, user["sub"])
+        report = await _finalize_interview(db, interview, company_name, role)
+
+    return {
+        "is_clarification": False,
+        "transcript": transcript,
+        "metrics": metrics,
+        "correctness_score": eval_res["correctness_score"],
+        "confidence_score": metrics["confidence_score"],
+        "communication_score": eval_res["communication_score"],
+        "feedback": eval_res["feedback"],
+        "spoken_reply": eval_res["spoken_reply"],
+        "next_turn_index": next_turn_index,
+        "max_turns": MAX_INTERVIEW_TURNS,
+        "should_end": eval_res["should_end"],
+        "report": report,
+    }
+
+
+@router.post("/interview/{interview_id}/proctor-events")
+async def record_proctor_events(
+    interview_id: str,
+    body: ProctorBatchIn,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    interview = await _get_owned_interview(db, interview_id, user["sub"])
+    if interview.status != "in_progress":
+        return {"integrity_score": interview.integrity_score, "total_events": len(interview.proctor_events or [])}
+
+    for ev in body.events:
+        db.add(
+            ProctorEvent(
+                interview_id=interview.id,
+                event_type=ev.event_type,
+                severity=ev.severity,
+                detail=ev.detail,
+                duration_ms=ev.duration_ms,
+            )
+        )
+
+    await db.flush()
+    all_events = await db.scalars(select(ProctorEvent).where(ProctorEvent.interview_id == interview.id))
+    events_list = list(all_events)
+    total_penalty = sum(SEVERITY_PENALTY.get(e.severity, 8) for e in events_list)
+    interview.integrity_score = max(0, 100 - total_penalty)
+    await db.commit()
+
+    return {"integrity_score": interview.integrity_score, "total_events": len(events_list)}
+
+
+@router.post("/interview/{interview_id}/finish")
+async def finish_interview(
+    interview_id: str,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    interview = await _get_owned_interview(db, interview_id, user["sub"])
+    if interview.status == "completed":
+        return _serialize_report(interview)
+
+    company_name, role, _ = await _load_session_context(interview.session)
+    return await _finalize_interview(db, interview, company_name, role)
+
+
+@router.get("/interview/{interview_id}/report")
+async def get_interview_report(
+    interview_id: str,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    interview = await _get_owned_interview(db, interview_id, user["sub"])
+    return _serialize_report(interview)
+
+
+@router.get("/sessions/{thread_id}/interviews")
+async def list_session_interviews(
+    thread_id: str,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        sid = uuid.UUID(thread_id)
+        uid = uuid.UUID(str(user["sub"]))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    rows = await db.scalars(
+        select(MockInterview)
+        .where(MockInterview.session_id == sid, MockInterview.user_id == uid)
+        .order_by(MockInterview.started_at.desc())
+    )
+    return [
+        {
+            "id": str(r.id),
+            "interview_type": r.interview_type,
+            "status": r.status,
+            "overall_score": r.overall_score,
+            "correctness_score": r.correctness_score,
+            "confidence_score": r.confidence_score,
+            "communication_score": r.communication_score,
+            "integrity_score": r.integrity_score,
+            "started_at": r.started_at,
+        }
+        for r in rows
+    ]
