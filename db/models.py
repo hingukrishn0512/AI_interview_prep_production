@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import ForeignKey, String, Text, Integer, SmallInteger, DateTime, func
+from sqlalchemy import ForeignKey, String, Text, Integer, SmallInteger, Float, DateTime, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -26,6 +26,7 @@ class ChatSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     user: Mapped["User"] = relationship(back_populates="sessions")
     messages: Mapped[list["Message"]] = relationship(back_populates="session", cascade="all, delete-orphan")
+    interviews: Mapped[list["MockInterview"]] = relationship(back_populates="session", cascade="all, delete-orphan")
 
 
 class Message(Base):
@@ -49,3 +50,67 @@ class Feedback(Base):
     rating: Mapped[int] = mapped_column(SmallInteger)  # +1 or -1
     comment: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MockInterview(Base):
+    __tablename__ = "mock_interviews"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    interview_type: Mapped[str] = mapped_column(String(50), default="mixed")
+    status: Mapped[str] = mapped_column(String(20), default="in_progress")
+    question_count: Mapped[int] = mapped_column(Integer, default=0)
+    overall_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    correctness_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    communication_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    integrity_score: Mapped[int] = mapped_column(Integer, default=100)
+    summary_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    session: Mapped["ChatSession"] = relationship(back_populates="interviews")
+    turns: Mapped[list["InterviewTurn"]] = relationship(
+        back_populates="interview",
+        cascade="all, delete-orphan",
+        order_by="InterviewTurn.turn_index",
+    )
+    proctor_events: Mapped[list["ProctorEvent"]] = relationship(
+        back_populates="interview",
+        cascade="all, delete-orphan",
+        order_by="ProctorEvent.occurred_at",
+    )
+
+
+class InterviewTurn(Base):
+    __tablename__ = "interview_turns"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mock_interviews.id", ondelete="CASCADE"), index=True)
+    turn_index: Mapped[int] = mapped_column(Integer)
+    question_text: Mapped[str] = mapped_column(Text)
+    transcript: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_sec: Mapped[float | None] = mapped_column(Float, nullable=True)
+    wpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    filler_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pause_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    audio_stability: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    correctness_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    communication_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    feedback_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    interview: Mapped["MockInterview"] = relationship(back_populates="turns")
+
+
+class ProctorEvent(Base):
+    __tablename__ = "proctor_events"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mock_interviews.id", ondelete="CASCADE"), index=True)
+    event_type: Mapped[str] = mapped_column(String(50))
+    severity: Mapped[str] = mapped_column(String(20), default="medium")
+    detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    interview: Mapped["MockInterview"] = relationship(back_populates="proctor_events")

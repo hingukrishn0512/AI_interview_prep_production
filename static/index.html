@@ -799,6 +799,234 @@
       transform: translateX(0);
     }
   }
+
+  /* --- Live Mock Interview Room (#view-interview) --- */
+  .mode-selector-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .mode-card-btn {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text-secondary);
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  .mode-card-btn strong { display: block; font-size: 13.5px; color: var(--text-primary); margin-bottom: 3px; }
+  .mode-card-btn span { font-size: 12px; color: var(--text-muted); }
+  .mode-card-btn.active {
+    border-color: #ffffff;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+  .iv-select {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  #view-interview {
+    flex: 1;
+    min-height: 0;
+    padding: 18px 22px;
+    overflow-y: auto;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .iv-room-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .iv-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .iv-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--text-primary);
+  }
+  .iv-pill.warn { border-color: #f59e0b; color: #fbbf24; }
+  .iv-proctor-status { font-size: 12px; color: #34d399; }
+  .iv-proctor-status.warn { color: #fbbf24; }
+  .iv-proctor-warning {
+    display: none;
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+    font-size: 13px;
+  }
+  .iv-room-stage {
+    display: grid;
+    grid-template-columns: 1.35fr 0.95fr;
+    gap: 18px;
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    align-items: start;
+  }
+  .iv-stage-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #iv-avatar-canvas {
+    width: 100%;
+    height: 310px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #111114;
+    border: 1px solid var(--border);
+  }
+  .iv-avatar-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .iv-question-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--text-primary);
+  }
+  .iv-video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #09090b;
+    border: 1px solid var(--border);
+  }
+  #iv-self-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  .iv-cam-tag {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #e4e4e7;
+  }
+  .iv-mic-meter {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg-input);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #iv-mic-fill {
+    height: 100%;
+    width: 0%;
+    background: #34d399;
+    transition: width 0.06s linear;
+  }
+  .iv-record-btn {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: none;
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .iv-record-btn.recording {
+    background: #ef4444;
+    color: #ffffff;
+  }
+  .iv-record-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .iv-text-row { display: flex; gap: 8px; }
+  .iv-text-row input {
+    flex: 1;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .iv-feedback-card {
+    display: none;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .iv-fb-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-weight: 600; }
+  .iv-fb-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .iv-score-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--bg-surface); border: 1px solid var(--border); }
+  .iv-fb-metrics { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .iv-fb-transcript { color: var(--text-secondary); margin-bottom: 6px; }
+  .iv-fb-note { color: var(--text-primary); }
+
+  #iv-report-panel {
+    display: none;
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .iv-report-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .iv-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .iv-stat-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .iv-stat-box .label { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .iv-stat-box .val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .iv-report-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .iv-report-card h3 { font-size: 14.5px; }
+  .iv-report-turn { padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .iv-report-turn:first-of-type { border-top: none; padding-top: 0; }
+  .iv-proctor-log { padding-left: 18px; font-size: 13px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px; }
+
+  @media (max-width: 900px) {
+    .iv-room-stage { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -859,6 +1087,7 @@
         </div>
       </div>
       <div class="session-actions-top" id="top-actions" style="display:none;">
+        <button class="btn-action-small" id="top-mock-interview-btn" title="Start 3D Voice Mock Interview">Mock Interview</button>
         <button class="btn-action-small" id="top-delete-resume-btn" title="Delete stored resume">Delete resume</button>
         <button class="btn-action-small" id="top-delete-chat-btn" title="Delete this session">Delete chat</button>
       </div>
@@ -935,6 +1164,29 @@
           </label>
         </div>
 
+        <div class="auth-field">
+          <label>Practice Mode</label>
+          <div class="mode-selector-grid">
+            <button type="button" class="mode-card-btn active" id="mode-chat-btn">
+              <strong>Coach Chat</strong>
+              <span>DSA, Behavioral & Resume Q&A</span>
+            </button>
+            <button type="button" class="mode-card-btn" id="mode-interview-btn">
+              <strong>3D Mock Interview</strong>
+              <span>Voice avatar + camera proctor</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="auth-field" id="setup-interview-type-wrap" style="display:none;">
+          <label for="setup-interview-type">Interview Focus</label>
+          <select id="setup-interview-type" class="iv-select">
+            <option value="mixed">Mixed (Technical + Behavioral)</option>
+            <option value="technical">Technical & System Design</option>
+            <option value="behavioral">Behavioral (STAR)</option>
+          </select>
+        </div>
+
         <button class="btn-auth-submit" id="start-btn">Start session</button>
         <div class="error-text" id="setup-error"></div>
       </div>
@@ -960,6 +1212,49 @@
         </div>
         <div class="disclaimer-text">AI Prep Coach can make mistakes. Check important info.</div>
       </div>
+    </section>
+
+    <!-- View 4: Live 3D Proctored Mock Interview -->
+    <section class="view-panel" id="view-interview">
+      <div class="iv-room-header">
+        <div class="iv-pills">
+          <span class="iv-pill" id="iv-progress-pill">Q1 / 5</span>
+          <span class="iv-pill" id="iv-integrity-pill">Integrity: 100%</span>
+          <span class="iv-proctor-status" id="iv-proctor-status">Initializing proctor...</span>
+        </div>
+        <button type="button" class="btn-action-small" id="iv-finish-btn">End &amp; Score Interview</button>
+      </div>
+
+      <div class="iv-proctor-warning" id="iv-proctor-warning"></div>
+
+      <div class="iv-room-stage" id="iv-room-stage">
+        <div class="iv-stage-card">
+          <div id="iv-avatar-canvas"></div>
+          <div class="iv-avatar-bar">
+            <span id="iv-avatar-status">Preparing interviewer...</span>
+            <button type="button" class="btn-action-small" id="iv-replay-btn">Replay Question</button>
+          </div>
+          <div class="iv-question-box" id="iv-question-text">Connecting to your AI interviewer...</div>
+          <div class="iv-feedback-card" id="iv-feedback-card"></div>
+        </div>
+
+        <div class="iv-stage-card">
+          <div class="iv-video-wrap">
+            <video id="iv-self-video" autoplay muted playsinline></video>
+            <div class="iv-cam-tag">Proctored Camera On</div>
+          </div>
+          <div class="iv-mic-meter" title="Microphone level">
+            <div id="iv-mic-fill"></div>
+          </div>
+          <button type="button" class="iv-record-btn" id="iv-record-btn">Start Speaking</button>
+          <div class="iv-text-row">
+            <input id="iv-text-input" type="text" placeholder="Or ask a clarifying question / type answer...">
+            <button type="button" class="btn-action-small" id="iv-text-send-btn">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="iv-report-panel"></div>
     </section>
   </main>
 </div>
@@ -1006,12 +1301,20 @@
   const topSessionWrap = document.getElementById("top-session-wrap");
   const topTitle = document.getElementById("top-title");
   const topActions = document.getElementById("top-actions");
+  const topMockInterviewBtn = document.getElementById("top-mock-interview-btn");
   const topDeleteResumeBtn = document.getElementById("top-delete-resume-btn");
   const topDeleteChatBtn = document.getElementById("top-delete-chat-btn");
 
   const viewAuth = document.getElementById("view-auth");
   const viewSetup = document.getElementById("view-setup");
   const viewChat = document.getElementById("view-chat");
+  const viewInterview = document.getElementById("view-interview");
+
+  const modeChatBtn = document.getElementById("mode-chat-btn");
+  const modeInterviewBtn = document.getElementById("mode-interview-btn");
+  const setupInterviewTypeWrap = document.getElementById("setup-interview-type-wrap");
+  const setupInterviewType = document.getElementById("setup-interview-type");
+  let setupMode = "chat";
 
   const authHeading = document.getElementById("auth-heading");
   const authSubheading = document.getElementById("auth-subheading");
@@ -1112,6 +1415,27 @@
 
   startBtn.addEventListener("click", startSession);
 
+  modeChatBtn.addEventListener("click", () => {
+    setupMode = "chat";
+    modeChatBtn.classList.add("active");
+    modeInterviewBtn.classList.remove("active");
+    setupInterviewTypeWrap.style.display = "none";
+    startBtn.textContent = "Start session";
+  });
+
+  modeInterviewBtn.addEventListener("click", () => {
+    setupMode = "interview";
+    modeInterviewBtn.classList.add("active");
+    modeChatBtn.classList.remove("active");
+    setupInterviewTypeWrap.style.display = "flex";
+    startBtn.textContent = "Start 3D Mock Interview";
+  });
+
+  topMockInterviewBtn.addEventListener("click", () => {
+    if (!threadId) return;
+    window.startMockInterview?.(threadId, "mixed");
+  });
+
   // Chat input
   inputEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -1138,9 +1462,13 @@
 
   // Helpers
   function showView(view) {
+    if (view !== "interview") {
+      window.cleanupMockInterview?.();
+    }
     viewAuth.style.display = view === "auth" ? "flex" : "none";
     viewSetup.style.display = view === "setup" ? "flex" : "none";
     viewChat.style.display = view === "chat" ? "flex" : "none";
+    viewInterview.style.display = view === "interview" ? "flex" : "none";
 
     sidebar.style.display = view === "auth" ? "none" : "flex";
     sidebarToggleBtn.style.display = view === "auth" ? "none" : "flex";
@@ -1157,6 +1485,11 @@
     } else if (view === "chat") {
       topAuthBrand.style.display = "none";
       topSessionWrap.style.display = "flex";
+      topActions.style.display = "flex";
+    } else if (view === "interview") {
+      topAuthBrand.style.display = "none";
+      topSessionWrap.style.display = "flex";
+      topActions.style.display = "none";
     }
   }
 
@@ -1492,20 +1825,25 @@
       topTitle.textContent = title;
       topActions.style.display = "flex";
       topDeleteResumeBtn.style.display = "inline-block";
-      showView("chat");
 
       addMessage("ai", "I'm your interview coach. Ask me for a calibrated DSA question, a behavioral prompt, company interview intel, or resume feedback.");
       renderChips();
 
       // Refresh recents
       await loadSidebarSessions();
-      inputEl.focus();
+
+      if (setupMode === "interview") {
+        await window.startMockInterview?.(threadId, setupInterviewType.value || "mixed");
+      } else {
+        showView("chat");
+        inputEl.focus();
+      }
     } catch (err) {
       if (err instanceof AuthError) return;
       showError(setupError, err.message);
     } finally {
       startBtn.disabled = false;
-      startBtn.textContent = "Start session";
+      startBtn.textContent = setupMode === "interview" ? "Start 3D Mock Interview" : "Start session";
     }
   }
 
@@ -1798,6 +2136,23 @@
       token = null;
       sessionToken = null;
     }
+  })();
+  window.CoachBridge = {
+    authFetch,
+    getApiBase: () => API_BASE,
+    getThreadId: () => threadId,
+    showView,
+    escapeHtml,
+  };
+</script>
+<script>
+  (function loadInterviewModule() {
+    const s = document.createElement("script");
+    s.type = "module";
+    const isLocalOrBackend = ["localhost", "127.0.0.1", ""].includes(window.location.hostname) ||
+      window.location.hostname.endsWith(".onrender.com");
+    s.src = (isLocalOrBackend || !API_BASE) ? "/static/interview.js" : "./interview.js";
+    document.body.appendChild(s);
   })();
 </script>
 

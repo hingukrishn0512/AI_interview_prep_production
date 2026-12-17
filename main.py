@@ -22,6 +22,7 @@ from auth import router as auth_router, current_user, ensure_user_record
 from config import settings
 from db.models import User, ChatSession, Message
 from db.session import get_db
+from interview_router import router as interview_router
 from logging_setup import setup_logging
 from ratelimit import chat_per_day, chat_per_minute, session_per_hour
 
@@ -91,6 +92,7 @@ def require_ready():
 
 app = FastAPI(title="AI Interview Prep Coach API")
 app.include_router(auth_router)
+app.include_router(interview_router)
 # The frontend is served by this same app, so CORS is only needed if you host the
 # UI somewhere else (the wake-up page needs it to check /health). Credentials are
 # off because "*" origins + credentials is not a valid combination.
