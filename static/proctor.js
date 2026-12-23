@@ -1,31 +1,45 @@
 // Browser-side webcam + MediaPipe Face Landmarker + tab/focus proctoring.
 // Video frames never leave the user's device; only lightweight event metadata is uploaded.
 export class ProctorMonitor {
-  constructor({ videoEl, onStatusChange, onWarning, onViolationFlush }) {
+  constructor({ videoEl, onStatusChange, onFaceState, onWarning, onViolationFlush }) {
     this.videoEl = videoEl;
     this.onStatusChange = onStatusChange || (() => {});
+    this.onFaceState = onFaceState || (() => {});
     this.onWarning = onWarning || (() => {});
     this.onViolationFlush = onViolationFlush || (async () => {});
 
     this.stream = null;
     this.faceLandmarker = null;
     this.active = false;
+    this.startedAt = 0;
     this.pendingEvents = [];
     this.lastEventAt = {};
-    this.missingSince = null;
-    this.awaySince = null;
+    this.missingFrames = 0;
+    this.multiFaceFrames = 0;
+    this.awayFrames = 0;
     this.checkTimer = null;
     this.flushTimer = null;
+    this.blurTimer = null;
+    this.lastVideoTime = -1;
 
     this._onVisibility = () => {
       if (!this.active) return;
       if (document.hidden) {
+        clearTimeout(this.blurTimer);
         this._record("tab_switch", "high", "Switched browser tab during interview");
       }
     };
     this._onBlur = () => {
-      if (!this.active) return;
-      this._record("window_blur", "medium", "Interview window lost focus");
+      if (!this.active || document.hidden) return;
+      clearTimeout(this.blurTimer);
+      this.blurTimer = setTimeout(() => {
+        if (this.active && !document.hidden && !document.hasFocus()) {
+          this._record("window_blur", "medium", "Interview window lost focus");
+        }
+      }, 2200);
+    };
+    this._onFocus = () => {
+      clearTimeout(this.blurTimer);
     };
     this._onPaste = () => {
       if (!this.active) return;
@@ -44,27 +58,43 @@ export class ProctorMonitor {
     });
 
     this.videoEl.srcObject = this.stream;
+    this.videoEl.muted = true;
+    this.videoEl.playsInline = true;
+    await new Promise((resolve) => {
+      if (this.videoEl.readyState >= 1) return resolve();
+      this.videoEl.onloadedmetadata = () => resolve();
+      setTimeout(resolve, 1500);
+    });
     await this.videoEl.play().catch(() => {});
 
     const videoTrack = this.stream.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.addEventListener("ended", () => {
-        if (this.active) this._record("camera_off", "high", "Camera feed disconnected");
+        if (this.active) {
+          this.onFaceState({ faces: 0, label: "Camera Disconnected", level: "danger" });
+          this._record("camera_off", "high", "Camera feed disconnected");
+        }
       });
       videoTrack.addEventListener("mute", () => {
-        if (this.active) this._record("camera_off", "medium", "Camera video track muted");
+        if (this.active) {
+          this.onFaceState({ faces: 0, label: "Camera Muted", level: "warn" });
+          this._record("camera_off", "medium", "Camera video track muted");
+        }
       });
     }
 
     this.active = true;
+    this.startedAt = Date.now();
     document.addEventListener("visibilitychange", this._onVisibility);
     window.addEventListener("blur", this._onBlur);
+    window.addEventListener("focus", this._onFocus);
     document.addEventListener("paste", this._onPaste);
 
+    this.onFaceState({ faces: 1, label: "Camera On • Calibrating...", level: "ok" });
     this.onStatusChange("Camera & Tab Monitor Active", "ok");
     this._initFaceDetector();
 
-    this.checkTimer = setInterval(() => this._inspectFrame(), 300);
+    this.checkTimer = setInterval(() => this._inspectFrame(), 450);
     this.flushTimer = setInterval(() => this.flush(), 4000);
     return this.stream;
   }
@@ -75,20 +105,27 @@ export class ProctorMonitor {
       const fileset = await vision.FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
       );
+      // Use CPU delegate so Three.js WebGL context never contends with MediaPipe GPU readback.
       this.faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
         baseOptions: {
           modelAssetPath:
             "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-          delegate: "GPU",
+          delegate: "CPU",
         },
         runningMode: "VIDEO",
         numFaces: 3,
+        minFaceDetectionConfidence: 0.65,
+        minFacePresenceConfidence: 0.65,
+        minTrackingConfidence: 0.6,
       });
       if (this.active) {
         this.onStatusChange("AI Face & Tab Monitor Active", "ok");
       }
     } catch (err) {
       console.warn("MediaPipe FaceLandmarker unavailable, using camera+tab proctoring:", err);
+      if (this.active) {
+        this.onFaceState({ faces: 1, label: "Camera On • Tab Monitor Active", level: "ok" });
+      }
     }
   }
 
@@ -97,30 +134,53 @@ export class ProctorMonitor {
 
     const videoTrack = this.stream?.getVideoTracks()?.[0];
     if (!videoTrack || videoTrack.readyState !== "live" || !videoTrack.enabled) {
+      this.onFaceState({ faces: 0, label: "Camera Off", level: "danger" });
       this._record("camera_off", "high", "Camera must stay turned on during the interview");
       return;
     }
 
-    if (!this.faceLandmarker || this.videoEl.readyState < 2) return;
+    if (this.videoEl.paused && this.videoEl.readyState >= 2) {
+      this.videoEl.play().catch(() => {});
+    }
+
+    if (!this.faceLandmarker || this.videoEl.readyState < 2 || this.videoEl.videoWidth === 0) {
+      return;
+    }
+
+    // Avoid duplicate detection on identical frame timestamp
+    const vt = this.videoEl.currentTime;
+    if (vt === this.lastVideoTime) return;
+    this.lastVideoTime = vt;
+
+    // 4s startup grace period while camera auto-exposure settles
+    const warmedUp = Date.now() - this.startedAt > 4000;
 
     try {
       const res = this.faceLandmarker.detectForVideo(this.videoEl, performance.now());
       const faces = res?.faceLandmarks || [];
-      const now = Date.now();
 
       if (faces.length === 0) {
-        this.awaySince = null;
-        if (!this.missingSince) this.missingSince = now;
-        if (now - this.missingSince >= 2500) {
-          this._record("face_missing", "medium", "Candidate not visible on camera", now - this.missingSince);
+        this.multiFaceFrames = 0;
+        this.awayFrames = 0;
+        this.missingFrames += 1;
+        this.onFaceState({ faces: 0, label: "Face Not Visible — Center Camera", level: "warn" });
+        if (warmedUp && this.missingFrames >= 5) {
+          this._record("face_missing", "medium", "Candidate not visible on camera", this.missingFrames * 450);
         }
       } else if (faces.length > 1) {
-        this.missingSince = null;
-        this.awaySince = null;
-        this._record("multiple_faces", "high", `${faces.length} faces detected in camera frame`);
+        this.missingFrames = 0;
+        this.awayFrames = 0;
+        this.multiFaceFrames += 1;
+        if (this.multiFaceFrames >= 3) {
+          this.onFaceState({ faces: faces.length, label: `${faces.length} Faces Detected`, level: "danger" });
+          if (warmedUp) {
+            this._record("multiple_faces", "high", `${faces.length} faces detected in camera frame`);
+          }
+        }
       } else {
-        this.missingSince = null;
-        // Estimate horizontal head turn from nose tip (1) vs outer eye corners (33, 263).
+        this.missingFrames = 0;
+        this.multiFaceFrames = 0;
+
         const lm = faces[0];
         const leftEyeX = lm[33]?.x ?? 0.35;
         const rightEyeX = lm[263]?.x ?? 0.65;
@@ -128,13 +188,15 @@ export class ProctorMonitor {
         const eyeSpan = Math.max(Math.abs(rightEyeX - leftEyeX), 0.05);
         const centerOffset = Math.abs(noseX - (leftEyeX + rightEyeX) / 2) / eyeSpan;
 
-        if (centerOffset > 0.42) {
-          if (!this.awaySince) this.awaySince = now;
-          if (now - this.awaySince >= 2800) {
-            this._record("looking_away", "low", "Candidate looking away from screen", now - this.awaySince);
+        if (centerOffset > 0.48) {
+          this.awayFrames += 1;
+          this.onFaceState({ faces: 1, label: "Look Toward Screen", level: "warn" });
+          if (warmedUp && this.awayFrames >= 6) {
+            this._record("looking_away", "low", "Candidate looking away from screen", this.awayFrames * 450);
           }
         } else {
-          this.awaySince = null;
+          this.awayFrames = 0;
+          this.onFaceState({ faces: 1, label: "Camera On • Face Visible", level: "ok" });
         }
       }
     } catch (_) {}
@@ -142,7 +204,7 @@ export class ProctorMonitor {
 
   _record(event_type, severity, detail, duration_ms = null) {
     const now = Date.now();
-    if (this.lastEventAt[event_type] && now - this.lastEventAt[event_type] < 5000) {
+    if (this.lastEventAt[event_type] && now - this.lastEventAt[event_type] < 12000) {
       return;
     }
     this.lastEventAt[event_type] = now;
@@ -162,7 +224,6 @@ export class ProctorMonitor {
     try {
       await this.onViolationFlush(batch);
     } catch (_) {
-      // Re-queue on transient error (cap length so memory never grows)
       if (this.pendingEvents.length < 30) {
         this.pendingEvents.unshift(...batch);
       }
@@ -173,8 +234,10 @@ export class ProctorMonitor {
     this.active = false;
     clearInterval(this.checkTimer);
     clearInterval(this.flushTimer);
+    clearTimeout(this.blurTimer);
     document.removeEventListener("visibilitychange", this._onVisibility);
     window.removeEventListener("blur", this._onBlur);
+    window.removeEventListener("focus", this._onFocus);
     document.removeEventListener("paste", this._onPaste);
     await this.flush();
     if (this.stream) {

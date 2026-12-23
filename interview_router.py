@@ -21,8 +21,20 @@ router = APIRouter(tags=["interview"])
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB (~several minutes of webm/opus speech)
 DEFAULT_MAX_TURNS = 7
-SEVERITY_PENALTY = {"low": 4, "medium": 8, "high": 15}
+SEVERITY_PENALTY = {"low": 3, "medium": 5, "high": 10}
 _PROJECTS_CACHE: dict[str, list[str]] = {}
+_AVOID_CACHE: dict[str, list[str]] = {}
+
+
+def _audio_filename(upload: UploadFile) -> str:
+    ct = (upload.content_type or "").lower()
+    if "mp4" in ct or "m4a" in ct:
+        return "answer.mp4"
+    if "ogg" in ct:
+        return "answer.ogg"
+    if "wav" in ct:
+        return "answer.wav"
+    return upload.filename or "answer.webm"
 
 
 def _compute_max_turns(projects: list[str]) -> int:
@@ -204,6 +216,9 @@ async def _finalize_interview(
     ]
     events_payload = [{"event_type": e.event_type, "severity": e.severity} for e in events]
 
+    interview_id_str = str(interview.id)
+    user_id_str = str(interview.user_id)
+
     await db.rollback()
     try:
         summary = await asyncio.to_thread(
@@ -213,16 +228,20 @@ async def _finalize_interview(
         logger.warning("Final summary LLM failed: %s", e)
         summary = "Interview completed. Review your per-question scores and speaking delivery metrics below."
 
-    interview.correctness_score = corr
-    interview.confidence_score = conf
-    interview.communication_score = comm
-    interview.overall_score = overall
-    interview.summary_feedback = summary
-    interview.status = "completed"
-    interview.ended_at = datetime.now(timezone.utc)
+    row = await db.get(MockInterview, uuid.UUID(interview_id_str))
+    if not row:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    row.correctness_score = corr
+    row.confidence_score = conf
+    row.communication_score = comm
+    row.overall_score = overall
+    row.summary_feedback = summary
+    row.status = "completed"
+    row.ended_at = datetime.now(timezone.utc)
     await db.commit()
-    await db.refresh(interview)
-    return _serialize_report(interview)
+
+    reloaded = await _get_owned_interview(db, interview_id_str, user_id_str, with_children=True)
+    return _serialize_report(reloaded)
 
 
 @router.post("/interview/start")
@@ -244,12 +263,24 @@ async def start_interview(
         raise HTTPException(status_code=404, detail="Session not found.")
 
     company_name, role, resume_text = await _load_session_context(session_row)
+
+    # Fetch recent questions asked to this user in prior interviews so each interview feels fresh.
+    recent_q_rows = await db.scalars(
+        select(InterviewTurn.question_text)
+        .join(MockInterview, InterviewTurn.interview_id == MockInterview.id)
+        .where(MockInterview.user_id == uid)
+        .order_by(InterviewTurn.created_at.desc())
+        .limit(12)
+    )
+    avoid_questions = [q for q in recent_q_rows if q]
     await db.rollback()
 
     try:
         projects, opening_q = await asyncio.gather(
             asyncio.to_thread(ie.extract_resume_projects, resume_text),
-            asyncio.to_thread(ie.generate_opening_question, company_name, role, resume_text, body.interview_type),
+            asyncio.to_thread(
+                ie.generate_opening_question, company_name, role, resume_text, body.interview_type, avoid_questions
+            ),
         )
     except Exception as e:
         logger.error("Failed to generate opening interview question: %s", e)
@@ -271,6 +302,9 @@ async def start_interview(
     if len(_PROJECTS_CACHE) >= 200:
         _PROJECTS_CACHE.pop(next(iter(_PROJECTS_CACHE)))
     _PROJECTS_CACHE[str(interview.id)] = projects
+    if len(_AVOID_CACHE) >= 200:
+        _AVOID_CACHE.pop(next(iter(_AVOID_CACHE)))
+    _AVOID_CACHE[str(interview.id)] = avoid_questions
 
     first_turn = InterviewTurn(
         interview_id=interview.id,
@@ -344,8 +378,9 @@ async def submit_interview_answer(
         audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1)
         if len(audio_bytes) > MAX_AUDIO_BYTES:
             raise HTTPException(status_code=413, detail="Audio clip is too large (max 10 MB).")
-        filename = audio.filename or "answer.webm"
+        filename = _audio_filename(audio)
 
+    interview_uuid = interview.id
     await db.rollback()
 
     segments: list[dict] = []
@@ -360,11 +395,11 @@ async def submit_interview_answer(
             segments = stt["segments"]
             whisper_duration = stt["duration"]
         except Exception as e:
-            logger.error("Whisper transcription failed: %s", e)
+            logger.error("Whisper transcription failed (size=%d, filename=%s): %s", len(audio_bytes), filename, e)
             if not transcript:
                 raise HTTPException(
                     status_code=503,
-                    detail="Speech transcription failed. Please try speaking again or type your answer.",
+                    detail="Speech transcription failed. Please speak clearly for at least 1-2 seconds or type your answer.",
                 )
 
     if not transcript:
@@ -373,8 +408,9 @@ async def submit_interview_answer(
     effective_dur = duration_sec if duration_sec and duration_sec > 0 else whisper_duration
     metrics = ie.analyze_speech_delivery(transcript, segments, effective_dur, audio_stability)
 
-    projects = await asyncio.to_thread(_get_cached_projects, str(interview.id), resume_text)
+    projects = await asyncio.to_thread(_get_cached_projects, str(interview_uuid), resume_text)
     max_turns = _compute_max_turns(projects)
+    avoid_questions = _AVOID_CACHE.get(str(interview_uuid), [])
 
     try:
         eval_res = await asyncio.to_thread(
@@ -390,65 +426,71 @@ async def submit_interview_answer(
             active_turn_index,
             max_turns,
             projects,
+            avoid_questions,
         )
     except Exception as e:
-        logger.error("Interview evaluation failed: %s", e)
+        logger.exception("Interview evaluation failed for %s: %s", interview_id, e)
         raise HTTPException(status_code=503, detail="AI interviewer could not evaluate right now. Please try again.")
 
-    # Reload attached ORM objects cleanly after rollback + external calls.
-    interview = await _get_owned_interview(db, interview_id, user["sub"])
-    turn_row = next((t for t in interview.turns if t.id == active_turn_id), None)
-    if not turn_row:
-        raise HTTPException(status_code=404, detail="Interview turn not found.")
+    try:
+        interview_row = await db.get(MockInterview, interview_uuid)
+        turn_row = await db.get(InterviewTurn, active_turn_id)
+        if not interview_row or not turn_row:
+            raise HTTPException(status_code=404, detail="Interview turn not found.")
 
-    if eval_res["is_clarification"]:
-        # Candidate asked a question instead of answering; answer them without burning a turn.
-        turn_row.question_text = eval_res["spoken_reply"]
-        await db.commit()
-        return {
-            "is_clarification": True,
-            "transcript": transcript,
-            "metrics": metrics,
-            "correctness_score": None,
-            "confidence_score": metrics["confidence_score"],
-            "communication_score": eval_res["communication_score"],
-            "feedback": eval_res["feedback"],
-            "spoken_reply": eval_res["spoken_reply"],
-            "next_turn_index": active_turn_index,
-            "max_turns": max_turns,
-            "should_end": False,
-            "report": None,
-        }
+        if eval_res["is_clarification"]:
+            turn_row.question_text = eval_res["spoken_reply"]
+            await db.commit()
+            return {
+                "is_clarification": True,
+                "transcript": transcript,
+                "metrics": metrics,
+                "correctness_score": None,
+                "confidence_score": metrics["confidence_score"],
+                "communication_score": eval_res["communication_score"],
+                "feedback": eval_res["feedback"],
+                "spoken_reply": eval_res["spoken_reply"],
+                "next_turn_index": active_turn_index,
+                "max_turns": max_turns,
+                "should_end": False,
+                "report": None,
+            }
 
-    turn_row.transcript = transcript
-    turn_row.duration_sec = metrics["duration_sec"]
-    turn_row.wpm = metrics["wpm"]
-    turn_row.filler_count = metrics["filler_count"]
-    turn_row.pause_count = metrics["pause_count"]
-    turn_row.audio_stability = metrics["audio_stability"]
-    turn_row.correctness_score = eval_res["correctness_score"]
-    turn_row.confidence_score = metrics["confidence_score"]
-    turn_row.communication_score = eval_res["communication_score"]
-    turn_row.feedback_text = eval_res["feedback"]
+        turn_row.transcript = transcript
+        turn_row.duration_sec = metrics["duration_sec"]
+        turn_row.wpm = metrics["wpm"]
+        turn_row.filler_count = metrics["filler_count"]
+        turn_row.pause_count = metrics["pause_count"]
+        turn_row.audio_stability = metrics["audio_stability"]
+        turn_row.correctness_score = eval_res["correctness_score"]
+        turn_row.confidence_score = metrics["confidence_score"]
+        turn_row.communication_score = eval_res["communication_score"]
+        turn_row.feedback_text = eval_res["feedback"]
 
-    next_turn_index = active_turn_index
-    if not eval_res["should_end"]:
-        next_turn_index = active_turn_index + 1
-        interview.question_count = next_turn_index
-        db.add(
-            InterviewTurn(
-                interview_id=interview.id,
-                turn_index=next_turn_index,
-                question_text=eval_res["spoken_reply"],
+        next_turn_index = active_turn_index
+        if not eval_res["should_end"]:
+            next_turn_index = active_turn_index + 1
+            interview_row.question_count = next_turn_index
+            db.add(
+                InterviewTurn(
+                    interview_id=interview_uuid,
+                    turn_index=next_turn_index,
+                    question_text=eval_res["spoken_reply"],
+                )
             )
-        )
 
-    await db.commit()
+        await db.commit()
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        logger.exception("Failed saving interview turn %s: %s", interview_id, e)
+        raise HTTPException(status_code=500, detail="Couldn't save your answer. Please try again.")
 
     report = None
     if eval_res["should_end"]:
-        interview = await _get_owned_interview(db, interview_id, user["sub"])
-        report = await _finalize_interview(db, interview, company_name, role)
+        loaded = await _get_owned_interview(db, interview_id, user["sub"], with_children=True)
+        report = await _finalize_interview(db, loaded, company_name, role)
 
     return {
         "is_clarification": False,

@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import random
 import re
 from typing import Any
 
@@ -31,7 +32,18 @@ _FILLER_RE = re.compile("|".join(FILLER_PATTERNS), re.IGNORECASE)
 
 
 def _get_groq_client() -> Groq:
-    return Groq()
+    return Groq(timeout=35.0, max_retries=2)
+
+
+def _safe_score(val: Any, default: int | None = None) -> int | None:
+    if val is None:
+        return default
+    if isinstance(val, (int, float)):
+        return max(0, min(100, int(round(val))))
+    m = re.search(r"-?\d+(?:\.\d+)?", str(val))
+    if not m:
+        return default
+    return max(0, min(100, int(round(float(m.group(0))))))
 
 
 def _extract_json(raw: str) -> dict[str, Any]:
@@ -198,27 +210,53 @@ Resume:
         return []
 
 
+_OPENING_STYLES = [
+    "warm, encouraging, and conversational",
+    "crisp, upbeat, and structured",
+    "friendly and curious about their journey",
+    "calm, welcoming, and direct",
+]
+
+_PROBE_ANGLES = [
+    "system architecture, data flow, and why they chose those tools",
+    "debugging, failure handling, and tricky edge cases",
+    "maintainability, testing, deployment, and monitoring",
+    "scalability, latency bottlenecks, and real-world trade-offs",
+    "user impact, measurable results, and what they would redesign today",
+]
+
+
 def generate_opening_question(
     company_name: str,
     role: str,
     resume_text: str,
     interview_type: str = "mixed",
+    avoid_questions: list[str] | None = None,
 ) -> str:
-    """Turn 1: Warm human welcome asking the candidate to introduce themselves first."""
-    prompt = f"""You are a friendly, realistic human interviewer at {company_name} starting a
-live voice interview for a {role} candidate (focus: "{interview_type}").
+    """Turn 1: Warm AI Prep Coach welcome asking the candidate to introduce themselves first."""
+    style = random.choice(_OPENING_STYLES)
+    avoid_block = (
+        "\nAvoid phrasing similar to these recent openings:\n- " + "\n- ".join(avoid_questions[:6])
+        if avoid_questions
+        else ""
+    )
+    prompt = f"""You are an AI interview coach inside "AI Prep Coach" running a mock interview
+practice session for a candidate preparing for a {role} role targeting {company_name}
+(focus: "{interview_type}"). Tone: {style}.
 
 Write your opening greeting in 2-3 natural spoken sentences:
-1. Warmly welcome the candidate to the {role} interview at {company_name}.
-2. Ask them to introduce themselves first — their background, what they've been working
-   on, and what draws them to this field — before you dive into their resume and projects.
+1. Welcome them to their AI Prep Coach mock interview for the {role} role targeting {company_name}.
+   NEVER say "welcome to {company_name}" or pretend to be a {company_name} employee — you are their
+   AI Prep Coach interviewer running a realistic practice session.
+2. Ask them to introduce themselves first — their background, what they've been building or
+   working on, and what drew them to this field — before diving into their resume and projects.
+{avoid_block}
 
 CRITICAL RULES:
-- Do NOT ask a technical or project question yet; Turn 1 is strictly a warm welcome and
-  self-introduction.
+- Do NOT ask a technical or project question yet; Turn 1 is strictly a welcome and self-introduction.
 - Output plain spoken English ONLY (no markdown, no bullet points, no asterisks, no labels).
-- Keep it conversational and under 60 words so it sounds natural when spoken aloud."""
-    return _chat_completion(prompt, temperature=0.4)
+- Keep it fresh, conversational, and under 60 words so it sounds natural when spoken aloud."""
+    return _chat_completion(prompt, temperature=0.75)
 
 
 def evaluate_and_respond(
@@ -233,6 +271,7 @@ def evaluate_and_respond(
     turn_index: int,
     max_turns: int = 7,
     resume_projects: list[str] | None = None,
+    avoid_questions: list[str] | None = None,
 ) -> dict[str, Any]:
     """Evaluate answer correctness & communication, and improvise the next human response."""
     history_lines = []
@@ -251,14 +290,20 @@ def evaluate_and_respond(
         else "No explicit project list parsed; refer to their experience/projects directly from the resume excerpt."
     )
     is_final_turn = turn_index >= max_turns
+    fresh_angle = random.choice(_PROBE_ANGLES)
+    avoid_block = (
+        "\nDo NOT repeat these questions asked in previous sessions:\n- " + "\n- ".join(avoid_questions[:10])
+        if avoid_questions
+        else ""
+    )
 
     if turn_index == 1:
         stage_instruction = f"""CURRENT STAGE — Turn 1 was Self-Introduction; NOW moving to Turn 2 (Field Question):
 - React warmly and briefly to 1 concrete detail from their self-introduction.
-- Ask ONE natural, conversational question around their target field ({role}) — e.g. what
-  part of this domain they enjoy most, how they approach building/solving problems in it,
-  or a foundational concept in the field.
-- Mention that right after this, you'll walk through the projects on their resume together.
+- Ask ONE fresh, natural question around their target field ({role}) — e.g., what excites
+  them most in this field, how they approach solving hard problems in {role}, or a core
+  concept from their background. Vary your angle from past sessions.
+- Mention that next you'll walk through the projects on their resume together.
 - Scoring note for Turn 1 intro: score "correctness_score" (60-95 for solid intros) based on
   how clearly and relevantly they presented their background for {role}."""
     elif turn_index == 2:
@@ -276,25 +321,28 @@ def evaluate_and_respond(
     elif is_final_turn:
         stage_instruction = f"""CURRENT STAGE — Final Turn ({turn_index} of {max_turns}) — Wrap-up:
 - React warmly to 1 specific detail from their final answer.
-- Thank them sincerely for walking through their background and resume projects, and let them
-  know the interview is complete and their detailed scorecard is ready."""
+- Thank them sincerely for practicing with AI Prep Coach and walking through their background
+  and projects, and let them know their scorecard is ready."""
     else:
         stage_instruction = f"""CURRENT STAGE — Turn {turn_index} of {max_turns} (Sequential Resume Project & Follow-up Round):
 - Act like a real human interviewer: first react naturally to 1 specific thing the candidate
   just said (never ignore their answer or jump abruptly).
 - Resume projects on file: {projects_desc}
+- Suggested fresh probing lens for this turn: {fresh_angle}
 - Check the conversation history above to see which project is currently being discussed and
   which projects are next in sequence:
   * If they haven't yet explained HOW they built it, WHAT problem it solved, HOW they maintain/test/deploy
     it, or HOW it handles edge cases/errors/scale — ask ONE focused, natural follow-up probe on
     that missing angle for the current project.
-  * If the current project has already been covered well (problem + architecture/build + maintenance/handling),
-    acknowledge it and smoothly move to the NEXT project in sequence!
-  * Once all projects in sequence have been covered (if turns remain), ask a realistic role-fit or
+  * If the current project has already been covered well, acknowledge it and smoothly move to
+    the NEXT project in sequence!
+  * Once all projects in sequence have been covered (if turns remain), ask a fresh role-fit or
     behavioral STAR question grounded in their project ownership or teamwork."""
 
-    prompt = f"""You are a realistic, warm, sharp human interviewer at {company_name} conducting a
-resume-round voice interview for a {role} candidate (interview focus: {interview_type}, turn {turn_index} of {max_turns}).
+    prompt = f"""You are a realistic, warm, sharp human-style interviewer inside AI Prep Coach
+running a resume-round mock interview for a {role} candidate targeting {company_name}
+(interview focus: {interview_type}, turn {turn_index} of {max_turns}).
+Never pretend to be an employee at {company_name}.
 
 Ordered resume projects detected:
 {projects_desc}
@@ -314,6 +362,7 @@ Candidate's latest spoken/typed response:
 Delivery telemetry: WPM={speech_metrics.get('wpm')}, fillers={speech_metrics.get('filler_count')}, long_pauses={speech_metrics.get('pause_count')}.
 
 {stage_instruction}
+{avoid_block}
 
 Analyze what the candidate said and respond ONLY with a single JSON object (no markdown fences):
 {{
@@ -324,7 +373,7 @@ Analyze what the candidate said and respond ONLY with a single JSON object (no m
   "spoken_reply": "<2-3 sentences of natural spoken English to be read aloud by the 3D interviewer. Follow the CURRENT STAGE instructions above. Sound like a real human in conversation — no markdown, no bullets, no labels, under 75 words.>"
 }}"""
 
-    raw = _chat_completion(prompt, temperature=0.35)
+    raw = _chat_completion(prompt, temperature=0.65)
     try:
         parsed = _extract_json(raw)
     except Exception as e:
@@ -335,21 +384,19 @@ Analyze what the candidate said and respond ONLY with a single JSON object (no m
             "communication_score": speech_metrics.get("communication_score", 70),
             "feedback": "Good explanation; try adding concrete metrics, maintenance details, and edge-case handling.",
             "spoken_reply": (
-                "Thank you for walking me through your background and projects today. That wraps up our interview, and your scorecard is ready."
+                "Thank you for walking me through your background and projects today. That wraps up our practice interview, and your scorecard is ready."
                 if is_final_turn
                 else "Thanks for sharing that. How did you maintain it over time and handle unexpected edge cases or failures?"
             ),
         }
 
     is_clarification = bool(parsed.get("is_clarification", False))
-    corr = parsed.get("correctness_score")
-    if corr is not None:
-        corr = max(0, min(100, int(corr)))
+    corr = None if is_clarification else _safe_score(parsed.get("correctness_score"), 65)
 
-    llm_comm = parsed.get("communication_score")
+    llm_comm = _safe_score(parsed.get("communication_score"), None)
     det_comm = int(speech_metrics.get("communication_score") or 70)
     if llm_comm is not None:
-        blended_comm = max(0, min(100, int(round(0.6 * int(llm_comm) + 0.4 * det_comm))))
+        blended_comm = max(0, min(100, int(round(0.6 * llm_comm + 0.4 * det_comm))))
     else:
         blended_comm = det_comm
 

@@ -37,6 +37,25 @@ function showProctorWarning(msg, severity) {
   }, 4500);
 }
 
+function showInterviewError(msg) {
+  const errEl = el("iv-error-banner");
+  if (!errEl) return;
+  if (!msg) {
+    errEl.style.display = "none";
+    errEl.textContent = "";
+    return;
+  }
+  errEl.textContent = msg;
+  errEl.style.display = "block";
+}
+
+function updateCamTag(label, level = "ok") {
+  const tag = el("iv-cam-tag");
+  if (!tag) return;
+  tag.textContent = label;
+  tag.className = `iv-cam-tag ${level}`;
+}
+
 function updateIntegrityBadge(score) {
   const badge = el("iv-integrity-pill");
   if (!badge) return;
@@ -201,16 +220,17 @@ function toggleRecording() {
 }
 
 function startRecording() {
+  showInterviewError("");
   recordedChunks = [];
   stabilitySamples = [];
   const audioTracks = mediaStream.getAudioTracks();
   if (!audioTracks.length) {
-    alert("No microphone audio track available.");
+    showInterviewError("No microphone audio track available. Check your browser microphone permission.");
     return;
   }
 
   const audioOnlyStream = new MediaStream(audioTracks);
-  const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+  const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
   const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
 
   mediaRecorder = mimeType ? new MediaRecorder(audioOnlyStream, { mimeType }) : new MediaRecorder(audioOnlyStream);
@@ -238,14 +258,29 @@ async function stopAndSubmitRecording() {
   setInterviewerStatus("Analyzing speech & answer...", "thinking");
 
   const blob = await new Promise((resolve) => {
-    mediaRecorder.onstop = () => {
-      resolve(new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" }));
+    const finish = () => {
+      const mType = mediaRecorder?.mimeType || "audio/webm";
+      resolve(new Blob(recordedChunks, { type: mType }));
     };
-    mediaRecorder.stop();
+    mediaRecorder.onstop = finish;
+    if (mediaRecorder.state === "inactive") {
+      finish();
+    } else {
+      mediaRecorder.stop();
+    }
   });
 
+  if (durationSec < 0.7 || blob.size < 400) {
+    el("iv-record-btn").disabled = false;
+    el("iv-record-btn").textContent = "Start Speaking";
+    setInterviewerStatus("Your turn — speak or clarify", "idle");
+    showInterviewError("Recording was too short or empty. Please speak for at least 1-2 seconds and try again.");
+    return;
+  }
+
+  const ext = blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm";
   const form = new FormData();
-  form.append("audio", blob, "answer.webm");
+  form.append("audio", blob, `answer.${ext}`);
   form.append("duration_sec", String(durationSec.toFixed(1)));
   if (stability !== null) form.append("audio_stability", String(stability));
 
@@ -257,6 +292,7 @@ async function submitTextAnswer() {
   const text = input?.value.trim();
   if (!text || !activeInterviewId) return;
 
+  showInterviewError("");
   input.value = "";
   el("iv-record-btn").disabled = true;
   el("iv-text-send-btn").disabled = true;
@@ -275,8 +311,16 @@ async function submitAnswerForm(form) {
       body: form,
     });
     if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody.detail || "Could not analyze answer.");
+      let msg = `Server error (${res.status}). Could not analyze answer.`;
+      const rawText = await res.text().catch(() => "");
+      try {
+        const errBody = JSON.parse(rawText);
+        if (typeof errBody.detail === "string") msg = errBody.detail;
+        else if (Array.isArray(errBody.detail) && errBody.detail[0]?.msg) msg = errBody.detail[0].msg;
+      } catch (_) {
+        if (rawText && rawText.length < 200) msg = rawText;
+      }
+      throw new Error(msg);
     }
     const data = await res.json();
     renderTurnFeedback(data);
@@ -288,7 +332,7 @@ async function submitAnswerForm(form) {
       await finishAndShowReport(data.report);
     }
   } catch (err) {
-    alert(err.message);
+    showInterviewError(err.message);
     setInterviewerStatus("Your turn — speak or clarify", "idle");
   } finally {
     el("iv-record-btn").disabled = false;
@@ -330,16 +374,21 @@ async function finishInterviewEarly() {
     try { mediaRecorder?.stop(); } catch (_) {}
     isRecording = false;
   }
+  showInterviewError("");
   setInterviewerStatus("Generating final scorecard...", "thinking");
   const { authFetch, getApiBase } = bridge();
   try {
     const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/finish`, {
       method: "POST",
     });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.detail || `Failed (${res.status})`);
+    }
     const report = await res.json();
     await finishAndShowReport(report);
   } catch (err) {
-    alert("Could not finish interview: " + err.message);
+    showInterviewError("Could not finish interview: " + err.message);
   }
 }
 
@@ -443,6 +492,8 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
   el("iv-report-panel").style.display = "none";
   el("iv-feedback-card").style.display = "none";
   el("iv-proctor-warning").style.display = "none";
+  showInterviewError("");
+  updateCamTag("Initializing camera...", "ok");
   updateIntegrityBadge(100);
 
   // Initialize 3D avatar and request camera + microphone right away (user gesture)
@@ -460,6 +511,7 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
           p.className = `iv-proctor-status ${kind}`;
         }
       },
+      onFaceState: ({ label, level }) => updateCamTag(label, level),
       onWarning: showProctorWarning,
       onViolationFlush: async (events) => {
         if (!activeInterviewId) return;
