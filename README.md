@@ -1,4 +1,4 @@
-# 🎯 AI Prep Coach — Production Multi-Agent Interview Platform
+# 🎯 HireReady — Production Multi-Agent Interview Platform
 
 [![Live Application](https://img.shields.io/badge/Live%20App-Vercel%20CDN-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://aiinterviewprepproduction-static.vercel.app)
 [![API Server](https://img.shields.io/badge/Backend%20API-FastAPI%20on%20Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://ai-interview-prep-production-lrvm.onrender.com/health)

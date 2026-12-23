@@ -202,7 +202,7 @@ def classifier_node(state: state) -> dict:
     user_message = state['user_input']
     history = format_history(state)
 
-    prompt = f"""You are a query classifier for an AI interview prep coach.
+    prompt = f"""You are a query classifier for HireReady, an AI interview prep coach.
 
 Recent conversation so far (most recent last):
 {history}
@@ -766,7 +766,7 @@ def general_chat_node(state: state) -> dict:
     # classifier_node already records it before routing here.
     history = format_history(state)
 
-    prompt = f"""You are an experienced, sharp, human-like interview coach and interviewer
+    prompt = f"""You are an experienced, sharp, human-like interview coach and interviewer at HireReady
 talking with a candidate preparing for a {role} role at {company_name}.
 
 Candidate resume excerpt (for subtle context when relevant; do not invent details):

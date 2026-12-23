@@ -467,9 +467,9 @@ app = build_graph()
 # Streamlit UI (basic)
 # ============================================================
 
-st.set_page_config(page_title="AI Interview Prep Coach", page_icon="🎯", layout="centered")
+st.set_page_config(page_title="HireReady", page_icon="🎯", layout="centered")
 
-st.title("🎯 AI Interview Prep Coach")
+st.title("🎯 HireReady")
 st.caption("Built with LangGraph — classifier routing, parallel DSA fan-out, Tavily web search, and FAISS resume RAG.")
 
 # --- Sidebar: setup ---

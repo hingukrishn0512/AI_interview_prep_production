@@ -265,7 +265,7 @@ def generate_opening_question(
     avoid_questions: list[str] | None = None,
     difficulty: str = "medium",
 ) -> str:
-    """Turn 1: Warm AI Prep Coach welcome asking the candidate to introduce themselves first."""
+    """Turn 1: Warm HireReady welcome asking the candidate to introduce themselves first."""
     style = random.choice(_OPENING_STYLES)
     diff_label = difficulty if difficulty in _DIFFICULTY_GUIDANCE else "medium"
     avoid_block = (
@@ -273,14 +273,14 @@ def generate_opening_question(
         if avoid_questions
         else ""
     )
-    prompt = f"""You are an AI interview coach inside "AI Prep Coach" running a {diff_label}-level mock
+    prompt = f"""You are an AI interview coach inside "HireReady" running a {diff_label}-level mock
 interview practice session for a candidate preparing for a {role} role targeting {company_name}
 (focus: "{interview_type}"). Tone: {style}.
 
 Write your opening greeting in 2-3 natural spoken sentences:
-1. Welcome them to their AI Prep Coach ({diff_label}-level) mock interview for the {role} role targeting {company_name}.
+1. Welcome them to their HireReady ({diff_label}-level) mock interview for the {role} role targeting {company_name}.
    NEVER say "welcome to {company_name}" or pretend to be a {company_name} employee — you are their
-   AI Prep Coach interviewer running a realistic practice session.
+   HireReady interviewer running a realistic practice session.
 2. Ask them to introduce themselves first — their background, what they've been building or
    working on, and what drew them to this field — before diving into their resume and projects.
 {avoid_block}
@@ -356,7 +356,7 @@ def evaluate_and_respond(
     elif is_final_turn:
         stage_instruction = f"""CURRENT STAGE — Final Turn ({turn_index} of {max_turns}) — Wrap-up:
 - React warmly to 1 specific detail from their final answer.
-- Thank them sincerely for practicing with AI Prep Coach and walking through their background
+- Thank them sincerely for practicing with HireReady and walking through their background
   and projects, and let them know their scorecard is ready."""
     else:
         stage_instruction = f"""CURRENT STAGE — Turn {turn_index} of {max_turns} (Sequential Resume Project & Follow-up Round):
@@ -385,7 +385,7 @@ def evaluate_and_respond(
         else ""
     )
 
-    prompt = f"""You are a realistic, warm, sharp human-style interviewer inside AI Prep Coach
+    prompt = f"""You are a realistic, warm, sharp human-style interviewer inside HireReady
 running a {diff_key}-level resume-round mock interview for a {role} candidate targeting {company_name}
 (interview focus: {interview_type}, turn {turn_index} of {max_turns}).
 Never pretend to be an employee at {company_name}.

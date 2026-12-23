@@ -771,7 +771,7 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
         <p>Answer at least one question in the interview room to unlock your scores, speaking analysis, and coaching tips.</p>
         <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
           <button type="button" class="btn-action-small primary" id="iv-try-again-btn">Try again</button>
-          <button type="button" class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
+          <button type="button" class="btn-action-small" id="iv-back-chat-btn">Back to HireReady Chat</button>
           <button type="button" class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
         </div>
         <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
@@ -837,7 +837,7 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
           <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
           <button class="btn-action-small" id="iv-open-home-btn">Past Analysis</button>
           <button class="btn-action-small primary" id="iv-try-again-btn">Practice Again</button>
-          <button class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
+          <button class="btn-action-small" id="iv-back-chat-btn">Back to HireReady Chat</button>
         </div>
       </div>
       <div class="iv-report-grid">
@@ -1263,6 +1263,77 @@ async function deleteRecordingById(recordingId) {
   }
 }
 
+const recordingThumbCache = new Map();
+
+function applyThumbToCard(card, dataUrl) {
+  const img = card?.querySelector(".rec-thumb-img");
+  if (!img || !dataUrl) return;
+  img.src = dataUrl;
+  img.classList.add("ready");
+}
+
+function captureVideoFrameDataUrl(blob) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const v = document.createElement("video");
+    let settled = false;
+    const finish = (out) => {
+      if (settled) return;
+      settled = true;
+      v.removeAttribute("src");
+      v.load();
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    const timer = setTimeout(() => finish(null), 5000);
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "metadata";
+    v.onloadeddata = () => {
+      try {
+        v.currentTime = Math.min(0.4, (v.duration && isFinite(v.duration)) ? v.duration * 0.1 : 0.2);
+      } catch (_) {
+        drawFrame();
+      }
+    };
+    const drawFrame = () => {
+      clearTimeout(timer);
+      try {
+        const w = v.videoWidth || 320;
+        const h = v.videoHeight || 180;
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = Math.max(120, Math.round((320 * h) / Math.max(1, w)));
+        canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
+        finish(canvas.toDataURL("image/jpeg", 0.72));
+      } catch (_) {
+        finish(null);
+      }
+    };
+    v.onseeked = drawFrame;
+    v.onerror = () => { clearTimeout(timer); finish(null); };
+    v.src = url;
+  });
+}
+
+async function hydrateRecordingThumbnail(recordingId, card) {
+  if (recordingThumbCache.has(recordingId)) {
+    applyThumbToCard(card, recordingThumbCache.get(recordingId));
+    return;
+  }
+  const { authFetch, getApiBase } = bridge();
+  try {
+    const res = await authFetch(`${getApiBase()}/recordings/${encodeURIComponent(recordingId)}/video`);
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const dataUrl = await captureVideoFrameDataUrl(blob);
+    if (dataUrl && card.isConnected) {
+      recordingThumbCache.set(recordingId, dataUrl);
+      applyThumbToCard(card, dataUrl);
+    }
+  } catch (_) {}
+}
+
 async function loadAccountRecords() {
   const { authFetch, getApiBase, escapeHtml } = bridge();
   const listEl = el("records-list");
@@ -1287,7 +1358,18 @@ async function loadAccountRecords() {
       const mb = (item.size_bytes / (1024 * 1024)).toFixed(2);
       const dur = item.duration_sec ? `${Math.round(item.duration_sec)}s` : "-";
       const dt = item.created_at ? new Date(item.created_at).toLocaleString() : "";
+      const scorecardBtnHtml = item.interview_id
+        ? `<button type="button" class="btn-action-small primary rec-scorecard-btn">View scorecard</button>`
+        : "";
       card.innerHTML = `
+        <div class="rec-thumb-wrap" title="Play recording">
+          <img class="rec-thumb-img" alt="Interview thumbnail">
+          <div class="rec-thumb-placeholder"><span>Video Recording</span></div>
+          <div class="rec-thumb-play">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </div>
+          <span class="rec-thumb-dur">${escapeHtml(dur)}</span>
+        </div>
         <div class="rec-card-title">${escapeHtml(item.title)}</div>
         <div class="rec-card-meta">
           ${escapeHtml(item.interview_type.toUpperCase())} • ${escapeHtml((item.difficulty || "medium").toUpperCase())}<br>
@@ -1295,15 +1377,19 @@ async function loadAccountRecords() {
           ${escapeHtml(dt)}
         </div>
         <div class="rec-card-actions">
+          ${scorecardBtnHtml}
           <button type="button" class="btn-action-small rec-play-btn">Watch</button>
           <button type="button" class="btn-action-small rec-dl-btn">Download</button>
           <button type="button" class="btn-action-small rec-del-btn">Delete</button>
         </div>
       `;
+      card.querySelector(".rec-thumb-wrap").addEventListener("click", () => playRecording(item.id, item.title));
+      card.querySelector(".rec-scorecard-btn")?.addEventListener("click", () => openSavedReportById(item.interview_id));
       card.querySelector(".rec-play-btn").addEventListener("click", () => playRecording(item.id, item.title));
       card.querySelector(".rec-dl-btn").addEventListener("click", () => downloadRecording(item.id, item.title));
       card.querySelector(".rec-del-btn").addEventListener("click", () => deleteRecordingById(item.id));
       listEl.appendChild(card);
+      hydrateRecordingThumbnail(item.id, card);
     });
   } catch (err) {
     if (statusEl) statusEl.textContent = err.message;

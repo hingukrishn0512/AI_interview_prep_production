@@ -90,7 +90,7 @@ def require_ready():
         )
 
 
-app = FastAPI(title="AI Interview Prep Coach API")
+app = FastAPI(title="HireReady API")
 app.include_router(auth_router)
 app.include_router(interview_router)
 # The frontend is served by this same app, so CORS is only needed if you host the
@@ -327,7 +327,7 @@ async def get_admin_users(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Prep Coach — User Analytics</title>
+<title>HireReady — User Analytics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -364,7 +364,7 @@ async def get_admin_users(
 <body>
 <div class="container">
   <div class="header">
-    <h1><span>📊</span> AI Prep Coach — User Analytics</h1>
+    <h1><span>📊</span> HireReady — User Analytics</h1>
     <div>
       <a href="/admin/users?format=json" target="_blank">View Raw JSON</a>
     </div>

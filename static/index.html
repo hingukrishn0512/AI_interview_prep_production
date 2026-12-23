@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>AI Prep Coach</title>
+<title>HireReady</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235B8CFF'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-weight='800' font-size='28' fill='%230E1420'%3EHR%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
@@ -138,21 +139,27 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: 10px;
-    padding: 10px 12px;
-    margin: 6px 12px 12px;
-    color: var(--text-primary);
+    padding: 9px 12px;
+    margin: 3px 10px;
+    color: var(--text-secondary);
     font-family: inherit;
     font-size: 13.5px;
     font-weight: 500;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, transform 0.12s;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
   }
   .btn-new-chat:hover {
     background: var(--bg-hover);
-    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+  .btn-new-chat.active {
+    background: var(--accent-soft);
+    border-color: rgba(91, 140, 255, 0.35);
+    color: var(--text-primary);
+    font-weight: 600;
   }
 
   .sidebar-section-title {
@@ -180,27 +187,40 @@
     gap: 6px;
     padding: 7px 8px 7px 11px;
     border-radius: 8px;
+    border: 1px solid transparent;
     font-size: 13px;
     color: var(--text-secondary);
     cursor: pointer;
     text-decoration: none;
-    transition: background 0.15s, color 0.15s;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
   .recent-item:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
   }
   .recent-item.active {
-    background: var(--bg-surface);
+    background: var(--accent-soft);
+    border-color: rgba(91, 140, 255, 0.35);
     color: var(--text-primary);
     font-weight: 500;
   }
-  .recent-item-title {
+  .recent-item-main {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .recent-item-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .recent-item-date {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 400;
+    line-height: 1.2;
   }
   .recent-item-actions {
     display: flex;
@@ -612,20 +632,89 @@
     overflow-y: auto;
   }
 
-  /* --- Auth View (Strict Black & White ChatGPT Style) --- */
+  /* --- Auth View (Two columns on laptop: product overview + form) --- */
   #view-auth {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 24px 20px;
+    padding: 32px 24px;
+  }
+  .auth-layout {
+    width: 100%;
+    max-width: 940px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 410px);
+    gap: 44px;
+    align-items: center;
+  }
+  .auth-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .auth-hero-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--text-primary);
+  }
+  .auth-hero-title {
+    font-family: var(--font-serif);
+    font-size: 32px;
+    line-height: 1.22;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+  .auth-hero-desc {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    max-width: 460px;
+  }
+  .auth-hero-points {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .auth-hero-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--text-primary);
+  }
+  .auth-hero-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    margin-top: 6px;
+    flex-shrink: 0;
+  }
+  @media (max-width: 900px) {
+    .auth-layout {
+      grid-template-columns: 1fr;
+      max-width: 440px;
+      gap: 22px;
+    }
+    .auth-hero-title { font-size: 25px; }
   }
   .auth-card {
     width: 100%;
-    max-width: 400px;
+    max-width: 420px;
+    margin: 0 auto;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 34px 30px;
+    padding: 32px 28px;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -807,6 +896,143 @@
     min-height: 0;
   }
 
+  /* View 3: Chat (Single 820px Column + DSA Split Workspace) */
+  #view-chat {
+    overflow: hidden;
+  }
+  .chat-split-layout {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .chat-main-pane {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .dsa-editor-pane {
+    display: none;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg-main);
+    border-left: 1px solid var(--border);
+  }
+  #view-chat.has-dsa-split .dsa-editor-pane {
+    display: flex;
+  }
+
+  @media (min-width: 1201px) {
+    #view-chat.has-dsa-split .chat-split-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(380px, 0.95fr);
+    }
+    #view-chat.has-dsa-split .chat-main-pane {
+      height: 100%;
+    }
+    #view-chat.has-dsa-split .dsa-editor-pane {
+      height: 100%;
+      overflow-y: auto;
+    }
+  }
+
+  @media (max-width: 1200px) {
+    #view-chat.has-dsa-split .chat-split-layout {
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    #view-chat.has-dsa-split .chat-main-pane {
+      flex: none;
+    }
+    #view-chat.has-dsa-split .chat-scroll-area {
+      overflow-y: visible;
+    }
+    #view-chat.has-dsa-split .dsa-editor-pane {
+      border-left: none;
+      border-top: 1px solid var(--border);
+      min-height: 380px;
+      flex: none;
+    }
+  }
+
+  .dsa-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .dsa-editor-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .dsa-editor-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dsa-lang-select {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text-primary);
+    padding: 5px 10px;
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+  }
+  .dsa-lang-select:focus { border-color: var(--accent); }
+  .dsa-editor-body {
+    flex: 1;
+    min-height: 220px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  #dsa-code-editor {
+    flex: 1;
+    width: 100%;
+    min-height: 240px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.55;
+    resize: none;
+    outline: none;
+    overflow: auto;
+    tab-size: 4;
+  }
+  #dsa-code-editor:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  .dsa-editor-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .dsa-editor-note {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
   .chat-scroll-area {
     flex: 1;
     min-height: 0;
@@ -819,7 +1045,7 @@
 
   .messages-thread {
     width: 100%;
-    max-width: 760px;
+    max-width: 820px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -854,7 +1080,7 @@
   .msg-body {
     flex: 1;
     min-width: 0;
-    max-width: 84%;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -882,7 +1108,9 @@
   }
 
   .message-row.ai .msg-bubble {
-    padding: 4px 0;
+    padding: 2px 0;
+    background: transparent;
+    border: none;
   }
 
   .msg-tag {
@@ -894,12 +1122,56 @@
     margin-bottom: 2px;
   }
 
-  .msg-bubble p, .dsa-card p { margin-bottom: 8px; }
+  .msg-bubble p, .dsa-card p { margin-bottom: 9px; }
   .msg-bubble p:last-child, .dsa-card p:last-child { margin-bottom: 0; }
-  .msg-bubble ul, .dsa-card ul { margin: 4px 0 8px; padding-left: 20px; }
-  .msg-bubble li, .dsa-card li { margin-bottom: 3px; }
+  .msg-bubble h1, .msg-bubble h2, .msg-bubble h3, .msg-bubble h4,
+  .dsa-card h1, .dsa-card h2, .dsa-card h3, .dsa-card h4 {
+    font-family: var(--font-serif);
+    color: var(--text-primary);
+    font-weight: 600;
+    margin: 14px 0 6px;
+    line-height: 1.35;
+  }
+  .msg-bubble h1, .dsa-card h1 { font-size: 20px; }
+  .msg-bubble h2, .dsa-card h2 { font-size: 18px; }
+  .msg-bubble h3, .dsa-card h3 { font-size: 16px; }
+  .msg-bubble h4, .dsa-card h4 { font-size: 15px; font-family: var(--font-sans); }
+  .msg-bubble hr, .dsa-card hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 14px 0;
+  }
+  .msg-bubble blockquote, .dsa-card blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 12px;
+    margin: 8px 0;
+    color: var(--text-secondary);
+  }
+  .msg-bubble ul, .msg-bubble ol, .dsa-card ul, .dsa-card ol {
+    margin: 4px 0 10px;
+    padding-left: 22px;
+  }
+  .msg-bubble li, .dsa-card li { margin-bottom: 4px; }
   .msg-bubble strong, .dsa-card strong { color: var(--text-primary); font-weight: 600; }
   .msg-bubble em, .dsa-card em { color: var(--text-primary); font-style: italic; font-weight: 600; }
+  .msg-bubble table, .dsa-card table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 13.5px;
+  }
+  .msg-bubble th, .msg-bubble td, .dsa-card th, .dsa-card td {
+    border-bottom: 1px solid var(--border);
+    padding: 7px 10px;
+    text-align: left;
+  }
+  .msg-bubble th, .dsa-card th {
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
   .msg-bubble code, .dsa-card code {
     font-family: var(--font-mono);
     font-size: 13px;
@@ -913,7 +1185,7 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 12px 14px;
-    margin: 8px 0;
+    margin: 10px 0;
     max-width: 100%;
     overflow-x: auto;
     white-space: pre-wrap;
@@ -967,7 +1239,7 @@
 
   .composer-capsule {
     width: 100%;
-    max-width: 760px;
+    max-width: 820px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 24px;
@@ -1053,7 +1325,7 @@
   /* Autofill Query Chips */
   .chips-row {
     width: 100%;
-    max-width: 760px;
+    max-width: 820px;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -1123,7 +1395,7 @@
       font-size: 11.5px;
     }
     .msg-body {
-      max-width: 92%;
+      max-width: 100%;
     }
     .message-row.user .msg-body {
       max-width: 86%;
@@ -1783,11 +2055,70 @@
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+  }
+  .rec-thumb-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .rec-thumb-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  .rec-thumb-img.ready { display: block; }
+  .rec-thumb-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: 11.5px;
+  }
+  .rec-thumb-img.ready + .rec-thumb-placeholder { display: none; }
+  .rec-thumb-play {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(14, 20, 32, 0.78);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .rec-thumb-wrap:hover .rec-thumb-play {
+    transform: scale(1.06);
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+  }
+  .rec-thumb-dur {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    background: rgba(14, 20, 32, 0.85);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
   }
   .rec-card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
   .rec-card-meta { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
-  .rec-card-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .rec-card-actions { display: flex; gap: 8px; margin-top: 2px; flex-wrap: wrap; }
 
   /* --- Post-Interview Home: Past Interviews & Performance Analysis (#view-home) --- */
   #view-home {
@@ -1845,6 +2176,28 @@
   }
   .home-insight-card h3 { font-size: 17px; color: var(--text-primary); }
   .home-insight-list {
+    list-style: none;
+    padding-left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .home-weak-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .home-weak-item-text { flex: 1; min-width: 0; }
+  .home-practise-btn { flex-shrink: 0; }
+  .home-improve-bullets {
     padding-left: 18px;
     display: flex;
     flex-direction: column;
@@ -1853,6 +2206,34 @@
     color: var(--text-secondary);
     line-height: 1.5;
   }
+  .home-not-completed {
+    margin-top: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-input);
+    padding: 8px 12px;
+  }
+  .home-not-completed summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 4px 2px;
+    user-select: none;
+  }
+  .home-not-completed summary::-webkit-details-marker { display: none; }
+  .home-not-completed summary::after {
+    content: "▸";
+    font-size: 12px;
+    color: var(--text-muted);
+    transition: transform 0.15s;
+  }
+  .home-not-completed[open] summary::after { transform: rotate(90deg); }
+  .home-not-completed[open] .home-past-list { margin-top: 10px; }
   .home-past-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
@@ -1878,38 +2259,42 @@
   }
   .home-past-row:hover { border-color: var(--accent); background: var(--bg-surface); }
 
-  /* --- Chat Enhancements: DSA Card & Empty State --- */
+  /* --- Chat Enhancements: Flat Borderless DSA Problem & Empty State --- */
 
   .dsa-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-strong);
-    border-radius: 14px;
-    padding: 16px 18px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     margin-top: 2px;
     width: 100%;
     min-width: 0;
-    overflow: hidden;
   }
   .dsa-card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 8px;
   }
-  .dsa-card-title { font-family: var(--font-serif); font-size: 17px; font-weight: 600; color: var(--text-primary); }
-  .dsa-card-body { font-size: 14.5px; line-height: 1.6; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
-  .dsa-section {
+  .dsa-card-title { font-family: var(--font-serif); font-size: 18px; font-weight: 600; color: var(--text-primary); }
+  .dsa-card-body { font-size: 15px; line-height: 1.65; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
+  .dsa-examples-box {
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 10px 13px;
+    padding: 12px 14px;
     font-size: 13.5px;
     line-height: 1.55;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .dsa-constraints {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -1919,9 +2304,9 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--accent);
-    margin-bottom: 5px;
+    margin-bottom: 6px;
   }
-  .dsa-card-foot { display: flex; justify-content: flex-end; gap: 8px; }
+  .dsa-card-foot { display: flex; justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
   .dsa-hint-btn {
     background: var(--accent-soft);
     border: 1px solid rgba(91, 140, 255, 0.45);
@@ -1938,10 +2323,7 @@
   .dsa-hint-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
   .chat-empty-state {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 28px 24px;
+    padding: 28px 8px;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -2012,8 +2394,8 @@
   <aside id="sidebar">
     <div class="sidebar-header">
       <a href="#" class="brand-logo" id="sidebar-brand-btn">
-        <div class="brand-icon">AI</div>
-        <span>AI Prep Coach</span>
+        <div class="brand-icon">HR</div>
+        <span>HireReady</span>
       </a>
       <button class="toggle-sidebar-btn" id="sidebar-collapse-btn" title="Collapse sidebar">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2079,11 +2461,11 @@
           </svg>
         </button>
         <div class="brand-header-auth" id="top-auth-brand">
-          <div class="brand-icon">AI</div>
-          <span>AI Prep Coach</span>
+          <div class="brand-icon">HR</div>
+          <span>HireReady</span>
         </div>
         <div class="current-session-title-wrap" id="top-session-wrap" style="display:none;">
-          <span class="current-session-title" id="top-title">AI Prep Coach</span>
+          <span class="current-session-title" id="top-title">HireReady</span>
           <span class="title-chevron">▼</span>
         </div>
       </div>
@@ -2101,41 +2483,57 @@
 
     <!-- View 1: Auth (Login / Sign up) -->
     <section class="view-panel" id="view-auth">
-      <div class="auth-card">
-        <div class="auth-brand-badge">
-          <div class="brand-icon">AI</div>
-        </div>
-        <h2 id="auth-heading">AI Prep Coach</h2>
-        <p class="auth-card-subtitle" id="auth-subheading">Sign in to start practicing with your calibrated coach.</p>
-
-        <div class="auth-tabs">
-          <button type="button" class="auth-tab-btn active" id="tab-login">Log in</button>
-          <button type="button" class="auth-tab-btn" id="tab-register">Sign up</button>
-        </div>
-
-        <div class="auth-field" id="auth-name-field" style="display:none;">
-          <label for="auth-name">Full name</label>
-          <div class="auth-input-wrapper">
-            <input id="auth-name" type="text" placeholder="Your name" autocomplete="name">
+      <div class="auth-layout">
+        <div class="auth-hero">
+          <div class="auth-hero-brand">
+            <div class="brand-icon">HR</div>
+            <span>HireReady</span>
           </div>
+          <h1 class="auth-hero-title">Practice interviews tailored to your resume and target role.</h1>
+          <p class="auth-hero-desc">Build problem-solving confidence with guided DSA, behavioral, and resume coaching—or run a live 3D voice mock interview with speaking feedback and proctoring.</p>
+          <ul class="auth-hero-points">
+            <li><span class="auth-hero-dot"></span><span>Guided coding challenges with a side-by-side workspace and instant review</span></li>
+            <li><span class="auth-hero-dot"></span><span>Realistic 3D voice mock interviews that walk sequentially through your projects</span></li>
+            <li><span class="auth-hero-dot"></span><span>Actionable scorecards tracking correctness, speaking pace, clarity, and saved recordings</span></li>
+          </ul>
         </div>
 
-        <div class="auth-field">
-          <label for="auth-email">Email address</label>
-          <div class="auth-input-wrapper">
-            <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email">
+        <div class="auth-card">
+          <div class="auth-brand-badge">
+            <div class="brand-icon">HR</div>
           </div>
-        </div>
+          <h2 id="auth-heading">HireReady</h2>
+          <p class="auth-card-subtitle" id="auth-subheading">Sign in to start practicing with your calibrated coach.</p>
 
-        <div class="auth-field">
-          <label for="auth-password">Password</label>
-          <div class="auth-input-wrapper">
-            <input id="auth-password" type="password" placeholder="At least 8 characters" autocomplete="current-password">
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab-btn active" id="tab-login">Log in</button>
+            <button type="button" class="auth-tab-btn" id="tab-register">Sign up</button>
           </div>
-        </div>
 
-        <button class="btn-auth-submit" id="auth-submit">Log in</button>
-        <div class="error-text" id="auth-error"></div>
+          <div class="auth-field" id="auth-name-field" style="display:none;">
+            <label for="auth-name">Full name</label>
+            <div class="auth-input-wrapper">
+              <input id="auth-name" type="text" placeholder="Your name" autocomplete="name">
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-email">Email address</label>
+            <div class="auth-input-wrapper">
+              <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email">
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-password">Password</label>
+            <div class="auth-input-wrapper">
+              <input id="auth-password" type="password" placeholder="At least 8 characters" autocomplete="current-password">
+            </div>
+          </div>
+
+          <button class="btn-auth-submit" id="auth-submit">Log in</button>
+          <div class="error-text" id="auth-error"></div>
+        </div>
       </div>
     </section>
 
@@ -2162,7 +2560,7 @@
           </div>
           <div class="home-insight-card">
             <h3>What you need to improve</h3>
-            <ul class="home-insight-list" id="home-improve-list"></ul>
+            <ul class="home-improve-bullets" id="home-improve-list"></ul>
           </div>
         </div>
 
@@ -2250,23 +2648,51 @@
 
     <!-- View 3: Chat View -->
     <section class="view-panel" id="view-chat">
-      <div class="chat-scroll-area" id="chat-scroller">
-        <div class="messages-thread" id="messages-container"></div>
-      </div>
+      <div class="chat-split-layout" id="chat-split-layout">
+        <div class="chat-main-pane">
+          <div class="chat-scroll-area" id="chat-scroller">
+            <div class="messages-thread" id="messages-container"></div>
+          </div>
 
-      <div class="composer-fixed-bottom">
-        <div class="chips-row" id="chips-container"></div>
-        <div class="composer-capsule">
-          <button type="button" class="composer-plus-btn" id="composer-plus" title="Add prompt suggestion">+</button>
-          <textarea id="user-input" rows="1" maxlength="2000" placeholder="Ask AI Prep Coach..."></textarea>
-          <button id="send-btn" title="Send message" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="19" x2="12" y2="5"></line>
-              <polyline points="5 12 12 5 19 12"></polyline>
-            </svg>
-          </button>
+          <div class="composer-fixed-bottom">
+            <div class="chips-row" id="chips-container"></div>
+            <div class="composer-capsule">
+              <button type="button" class="composer-plus-btn" id="composer-plus" title="Add prompt suggestion">+</button>
+              <textarea id="user-input" rows="1" maxlength="2000" placeholder="Ask HireReady..."></textarea>
+              <button id="send-btn" title="Send message" disabled>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"></line>
+                  <polyline points="5 12 12 5 19 12"></polyline>
+                </svg>
+              </button>
+            </div>
+            <div class="disclaimer-text">HireReady can make mistakes. Check important info.</div>
+          </div>
         </div>
-        <div class="disclaimer-text">AI Prep Coach can make mistakes. Check important info.</div>
+
+        <aside class="dsa-editor-pane" id="dsa-editor-pane" aria-label="DSA Code Editor">
+          <div class="dsa-editor-header">
+            <span class="dsa-editor-title">Code Editor</span>
+            <div class="dsa-editor-controls">
+              <select id="dsa-lang-select" class="dsa-lang-select" aria-label="Code language">
+                <option value="python">Python</option>
+                <option value="javascript">JavaScript</option>
+                <option value="typescript">TypeScript</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+              </select>
+              <button type="button" class="btn-action-small" id="dsa-editor-clear-btn">Clear</button>
+              <button type="button" class="btn-action-small" id="dsa-editor-hide-btn">Hide</button>
+            </div>
+          </div>
+          <div class="dsa-editor-body">
+            <textarea id="dsa-code-editor" spellcheck="false" placeholder="// Write your solution here, then click Submit for review..."></textarea>
+          </div>
+          <div class="dsa-editor-footer">
+            <span class="dsa-editor-note">Sends code to chat for feedback (no execution).</span>
+            <button type="button" class="btn-action-small primary" id="dsa-submit-review-btn">Submit for review</button>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -2703,6 +3129,12 @@
   const inputEl = document.getElementById("user-input");
   const sendBtn = document.getElementById("send-btn");
   const composerPlusBtn = document.getElementById("composer-plus");
+  const dsaEditorPane = document.getElementById("dsa-editor-pane");
+  const dsaLangSelect = document.getElementById("dsa-lang-select");
+  const dsaCodeEditor = document.getElementById("dsa-code-editor");
+  const dsaEditorClearBtn = document.getElementById("dsa-editor-clear-btn");
+  const dsaEditorHideBtn = document.getElementById("dsa-editor-hide-btn");
+  const dsaSubmitReviewBtn = document.getElementById("dsa-submit-review-btn");
 
   const SUGGESTIONS = [
     "Give me a DSA question",
@@ -2716,7 +3148,7 @@
     behavioral: "Behavioral",
     company_research: "Company Intel",
     resume_gap: "Resume Check",
-    general_chat: "AI Prep Coach",
+    general_chat: "HireReady",
   };
 
   // Sidebar toggle for both desktop and mobile
@@ -3003,8 +3435,17 @@
     deleteCurrentChat();
   });
 
+  let currentViewName = "auth";
+
   // Helpers
+  function updateSidebarActiveState(view) {
+    btnSidebarNew?.classList.toggle("active", view === "setup");
+    btnSidebarHome?.classList.toggle("active", view === "home");
+    btnSidebarRecords?.classList.toggle("active", view === "records");
+  }
+
   function showView(view) {
+    currentViewName = view;
     if (view !== "interview") {
       window.cleanupMockInterview?.();
     }
@@ -3020,6 +3461,8 @@
 
     sidebar.style.display = view === "auth" ? "none" : "flex";
     sidebarToggleBtn.style.display = view === "auth" ? "none" : "flex";
+    updateSidebarActiveState(view);
+    if (view !== "auth" && sessionsCache.length > 0) renderSidebarRecents();
 
     if (view === "auth") {
       topAuthBrand.style.display = "flex";
@@ -3152,7 +3595,7 @@
     authNameField.style.display = isReg ? "flex" : "none";
     authPassword.setAttribute("autocomplete", isReg ? "new-password" : "current-password");
     authSubmit.textContent = isReg ? "Create account" : "Log in";
-    authHeading.textContent = isReg ? "Create your account" : "AI Prep Coach";
+    authHeading.textContent = isReg ? "Create your account" : "HireReady";
     authSubheading.textContent = isReg ? "Sign up to start practicing and access your saved sessions." : "Sign in to start practicing with your calibrated coach.";
     authError.style.display = "none";
   }
@@ -3236,7 +3679,7 @@
           const r = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(s.id)}/interviews`);
           if (!r.ok) return [];
           const items = await r.json();
-          return items.map((it) => ({ ...it, sessionTitle: s.title }));
+          return items.map((it) => ({ ...it, session_id: it.session_id || s.id, sessionTitle: s.title }));
         })
       );
       const allPast = lists
@@ -3248,6 +3691,7 @@
       if (!renderFull) return;
 
       const scored = allPast.filter((it) => it.overall_score !== null && it.overall_score !== undefined);
+      const unanswered = allPast.filter((it) => it.overall_score === null || it.overall_score === undefined);
       const avg = (key) => {
         const vals = scored.map((it) => it[key]).filter((v) => v !== null && v !== undefined);
         return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
@@ -3257,7 +3701,9 @@
         homeStatsGrid.innerHTML = "";
         homeInsightGrid.style.display = "none";
         homePastEmpty.style.display = "block";
-        homePastEmpty.textContent = "Complete a mock interview and answer at least one question to see your score analysis and improvement areas.";
+        homePastEmpty.textContent = allPast.length === 0
+          ? "No mock interviews recorded yet."
+          : "Complete a mock interview and answer at least one question to see your score analysis and improvement areas.";
       } else {
         homePastEmpty.style.display = "none";
         const avgs = {
@@ -3276,19 +3722,38 @@
           <div class="iv-stat-box"><div class="label">Integrity</div><div class="val">${avgs.integrity ?? 100}%</div></div>
         `;
 
-        // Identify lagging dimensions from real average scores
+        // Identify lagging dimensions from real average scores and attach targeted practice focus
         const dimPairs = [
-          ["Technical / Answer Correctness", avgs.correctness, "Give clearer architecture details, edge cases, and concrete impact metrics."],
-          ["Speaking Confidence", avgs.confidence, "Maintain a steady pace (110–165 WPM) and reduce hesitation pauses."],
-          ["Communication Clarity", avgs.communication, "Trim filler words ('um', 'like', 'basically') and structure answers cleanly."],
-          ["Focus & Integrity", avgs.integrity, "Stay centered in good lighting and avoid switching tabs during practice."],
+          ["Technical / Answer Correctness", avgs.correctness, "Give clearer architecture details, edge cases, and concrete impact metrics.", "technical"],
+          ["Speaking Confidence", avgs.confidence, "Maintain a steady pace (110–165 WPM) and reduce hesitation pauses.", "behavioral"],
+          ["Communication Clarity", avgs.communication, "Trim filler words ('um', 'like', 'basically') and structure answers cleanly.", "mixed"],
+          ["Focus & Integrity", avgs.integrity, "Stay centered in good lighting and avoid switching tabs during practice.", "mixed"],
         ].filter((d) => d[1] !== null && d[1] !== undefined);
         dimPairs.sort((a, b) => a[1] - b[1]);
 
-        homeLaggingList.innerHTML = dimPairs
-          .slice(0, 2)
-          .map((d) => `<li><strong>${escapeHtml(d[0])} (${d[1]}% avg):</strong> ${escapeHtml(d[2])}</li>`)
-          .join("");
+        const practiseSessionId = scored[0]?.session_id || threadId || sessionsCache[0]?.id || "";
+        const prefs = loadUserPrefs();
+
+        homeLaggingList.innerHTML = "";
+        dimPairs.slice(0, 2).forEach((d) => {
+          const li = document.createElement("li");
+          li.className = "home-weak-item";
+          li.innerHTML = `
+            <div class="home-weak-item-text">
+              <div><strong>${escapeHtml(d[0])} (${d[1]}% avg)</strong></div>
+              <div style="font-size:12.5px; color:var(--text-secondary); margin-top:2px;">${escapeHtml(d[2])}</div>
+            </div>
+            <button type="button" class="btn-action-small primary home-practise-btn">Practise</button>
+          `;
+          li.querySelector(".home-practise-btn").addEventListener("click", () => {
+            if (practiseSessionId) {
+              window.openMockInterviewBriefing?.(practiseSessionId, d[3] || "mixed", prefs.diff || "medium");
+            } else {
+              showView("setup");
+            }
+          });
+          homeLaggingList.appendChild(li);
+        });
 
         // Pull real "what was missing" & summary feedback from up to 3 latest scored reports
         const reports = await Promise.all(
@@ -3323,8 +3788,7 @@
         homeInsightGrid.style.display = "grid";
       }
 
-      homePastList.innerHTML = "";
-      allPast.forEach((it) => {
+      function buildPastInterviewRow(it) {
         const isScored = it.overall_score !== null && it.overall_score !== undefined;
         let subMeta = "";
         if (isScored) {
@@ -3352,8 +3816,25 @@
           <span class="home-status-pill ${it.overall_score >= 70 ? "ok" : isScored ? "warn" : ""}">${escapeHtml(scoreText)}</span>
         `;
         row.addEventListener("click", () => window.openSavedReportById?.(it.id));
-        homePastList.appendChild(row);
-      });
+        return row;
+      }
+
+      homePastList.innerHTML = "";
+      scored.forEach((it) => homePastList.appendChild(buildPastInterviewRow(it)));
+
+      if (unanswered.length > 0) {
+        const details = document.createElement("details");
+        details.className = "home-not-completed";
+        details.id = "home-not-completed-group";
+        const summary = document.createElement("summary");
+        summary.textContent = `Not completed (${unanswered.length})`;
+        details.appendChild(summary);
+        const listWrap = document.createElement("div");
+        listWrap.className = "home-past-list";
+        unanswered.forEach((it) => listWrap.appendChild(buildPastInterviewRow(it)));
+        details.appendChild(listWrap);
+        homePastList.appendChild(details);
+      }
     } catch (_) {}
   }
 
@@ -3448,7 +3929,7 @@
     const savedThread = localStorage.getItem(ACTIVE_THREAD_KEY);
     const savedTitle = localStorage.getItem(ACTIVE_TITLE_KEY);
     if (savedThread && sessionsCache.some((s) => s.id === savedThread)) {
-      openSessionById(savedThread, savedTitle || "AI Prep Coach");
+      openSessionById(savedThread, savedTitle || "HireReady");
     } else if (sessionsCache.length > 0) {
       openSessionById(sessionsCache[0].id, sessionsCache[0].title);
     } else {
@@ -3498,6 +3979,20 @@
     } catch (_) {}
   }
 
+  function formatSessionDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const itemStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((todayStart - itemStart) / 86400000);
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    const sameYear = d.getFullYear() === now.getFullYear();
+    return d.toLocaleDateString(undefined, sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  }
+
   function renderSidebarRecents() {
     sidebarRecents.innerHTML = "";
     if (sessionsCache.length === 0) {
@@ -3505,13 +4000,19 @@
       return;
     }
 
+    const isChatOrRoomActive = currentViewName === "chat" || currentViewName === "interview";
     sessionsCache.forEach((s) => {
       const a = document.createElement("div");
-      a.className = "recent-item" + (s.id === threadId ? " active" : "");
+      const isItemActive = isChatOrRoomActive && s.id === threadId;
+      a.className = "recent-item" + (isItemActive ? " active" : "");
       a.setAttribute("role", "button");
       a.tabIndex = 0;
+      const dateStr = formatSessionDate(s.created_at);
       a.innerHTML = `
-        <span class="recent-item-title">${escapeHtml(s.title)}</span>
+        <div class="recent-item-main">
+          <span class="recent-item-title">${escapeHtml(s.title)}</span>
+          ${dateStr ? `<span class="recent-item-date">${escapeHtml(dateStr)}</span>` : ""}
+        </div>
         <span class="recent-item-actions">
           <button type="button" class="recent-icon-btn rename-btn" title="Rename chat" aria-label="Rename chat">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3559,6 +4060,7 @@
     localStorage.setItem(ACTIVE_TITLE_KEY, title);
     topTitle.textContent = title;
     topActions.style.display = "flex";
+    loadSavedDsaCode();
     renderSidebarRecents();
     showView("chat");
 
@@ -3589,6 +4091,7 @@
         sendBtn.disabled = !inputEl.value.trim();
         inputEl.focus();
       }
+      syncSubmitReviewBtn();
       scrollToBottom();
     } catch (err) {
       alert("Couldn't open session: " + err.message);
@@ -3678,7 +4181,60 @@
     resumeLabel.style.color = "var(--text-secondary)";
     setupError.style.display = "none";
     topActions.style.display = "none";
+    setDsaSplitOpen(false);
+    if (dsaCodeEditor) dsaCodeEditor.value = "";
+    syncSubmitReviewBtn();
   }
+
+  function setDsaSplitOpen(open) {
+    viewChat?.classList.toggle("has-dsa-split", Boolean(open));
+  }
+
+  function syncSubmitReviewBtn() {
+    if (!dsaSubmitReviewBtn) return;
+    dsaSubmitReviewBtn.disabled = busy || !(dsaCodeEditor?.value || "").trim() || Boolean(inputEl?.disabled);
+  }
+
+  function loadSavedDsaCode() {
+    if (!dsaCodeEditor) return;
+    const saved = threadId ? (localStorage.getItem(`coach_dsa_code_${threadId}`) || "") : "";
+    dsaCodeEditor.value = saved;
+    syncSubmitReviewBtn();
+  }
+
+  dsaCodeEditor?.addEventListener("input", () => {
+    if (threadId) localStorage.setItem(`coach_dsa_code_${threadId}`, dsaCodeEditor.value);
+    syncSubmitReviewBtn();
+  });
+
+  dsaCodeEditor?.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const start = dsaCodeEditor.selectionStart;
+      const end = dsaCodeEditor.selectionEnd;
+      dsaCodeEditor.value = dsaCodeEditor.value.slice(0, start) + "    " + dsaCodeEditor.value.slice(end);
+      dsaCodeEditor.selectionStart = dsaCodeEditor.selectionEnd = start + 4;
+      if (threadId) localStorage.setItem(`coach_dsa_code_${threadId}`, dsaCodeEditor.value);
+      syncSubmitReviewBtn();
+    }
+  });
+
+  dsaEditorClearBtn?.addEventListener("click", () => {
+    if (!dsaCodeEditor) return;
+    dsaCodeEditor.value = "";
+    if (threadId) localStorage.removeItem(`coach_dsa_code_${threadId}`);
+    syncSubmitReviewBtn();
+    dsaCodeEditor.focus();
+  });
+
+  dsaEditorHideBtn?.addEventListener("click", () => setDsaSplitOpen(false));
+
+  dsaSubmitReviewBtn?.addEventListener("click", () => {
+    const code = (dsaCodeEditor?.value || "").trim();
+    if (!code || busy) return;
+    const lang = dsaLangSelect?.value || "python";
+    sendMessage(`Please review my ${lang} solution for correctness, time/space complexity, and edge cases:\n\`\`\`${lang}\n${code}\n\`\`\``);
+  });
 
   async function deleteCurrentResume() {
     if (!threadId) return;
@@ -3836,6 +4392,7 @@
     inputEl.value = "";
     inputEl.style.height = "auto";
     sendBtn.disabled = true;
+    syncSubmitReviewBtn();
 
     const typingRow = addTypingIndicator();
 
@@ -3865,6 +4422,7 @@
       if (threadId === requestThreadId) {
         busy = false;
         sendBtn.disabled = !inputEl.value.trim();
+        syncSubmitReviewBtn();
       }
     }
   }
@@ -3877,7 +4435,7 @@
     const row = document.createElement("div");
     row.className = "message-row ai";
     row.innerHTML = `
-      <div class="msg-avatar">AI</div>
+      <div class="msg-avatar">HR</div>
       <div class="msg-body">
         <div class="typing-wave"><span></span><span></span><span></span></div>
       </div>
@@ -3947,7 +4505,7 @@
 
     let avatarHtml = "";
     if (role === "ai") {
-      avatarHtml = `<div class="msg-avatar">AI</div>`;
+      avatarHtml = `<div class="msg-avatar">HR</div>`;
     }
 
     let tagHtml = "";
@@ -3979,13 +4537,15 @@
             <span class="dsa-card-title">DSA Challenge</span>
           </div>
           <div class="dsa-card-body">${renderMarkdownLite(parsed.statement || text)}</div>
-          ${parsed.examples ? `<div class="dsa-section"><div class="dsa-section-label">Examples</div>${renderMarkdownLite(parsed.examples)}</div>` : ""}
-          ${parsed.constraints ? `<div class="dsa-section"><div class="dsa-section-label">Constraints</div>${renderMarkdownLite(parsed.constraints)}</div>` : ""}
+          ${parsed.examples ? `<div class="dsa-examples-box"><div class="dsa-section-label">Examples</div>${renderMarkdownLite(parsed.examples)}</div>` : ""}
+          ${parsed.constraints ? `<div class="dsa-constraints"><div class="dsa-section-label">Constraints</div>${renderMarkdownLite(parsed.constraints)}</div>` : ""}
           <div class="dsa-card-foot">
             <button type="button" class="dsa-hint-btn">Hint</button>
+            <button type="button" class="btn-action-small dsa-open-editor-btn">Code Editor</button>
           </div>
         </div>
       `;
+      setDsaSplitOpen(true);
     } else {
       contentHtml = `<div class="msg-bubble ${opts.isError ? "error" : ""}">${role === "ai" ? renderMarkdownLite(text) : escapeHtml(text)}</div>`;
     }
@@ -4005,6 +4565,14 @@
         hintBtn.disabled = true;
         hintBtn.textContent = "Hint requested";
         sendMessage("Give me a progressive hint for the DSA question you just asked without spoiling the full solution.");
+      });
+    }
+
+    const openEditorBtn = row.querySelector(".dsa-open-editor-btn");
+    if (openEditorBtn) {
+      openEditorBtn.addEventListener("click", () => {
+        setDsaSplitOpen(true);
+        dsaCodeEditor?.focus();
       });
     }
 
@@ -4033,17 +4601,54 @@
   }
 
   function renderMarkdownLite(raw) {
-    const escaped = escapeHtml(String(raw ?? ""));
+    const escaped = escapeHtml(String(raw ?? "").replace(/\r\n/g, "\n"));
     const lines = escaped.split("\n");
     let html = "";
-    let inList = false;
+    let listTag = null;
     let inCode = false;
     let code = [];
+    let tableRows = [];
+
+    function closeList() {
+      if (listTag) {
+        html += `</${listTag}>`;
+        listTag = null;
+      }
+    }
+
+    function flushTable() {
+      if (tableRows.length === 0) return;
+      const parseCells = (row) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const isSeparator = (row) => /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(row);
+      let rowsHtml = "<table>";
+      const hasHeader = tableRows.length >= 2 && isSeparator(tableRows[1]);
+      if (hasHeader) {
+        const heads = parseCells(tableRows[0]);
+        rowsHtml += `<thead><tr>${heads.map((c) => `<th>${inlineFormat(c)}</th>`).join("")}</tr></thead><tbody>`;
+        for (let i = 2; i < tableRows.length; i++) {
+          if (isSeparator(tableRows[i])) continue;
+          const cells = parseCells(tableRows[i]);
+          rowsHtml += `<tr>${cells.map((c) => `<td>${inlineFormat(c)}</td>`).join("")}</tr>`;
+        }
+        rowsHtml += "</tbody>";
+      } else {
+        rowsHtml += "<tbody>";
+        for (const row of tableRows) {
+          const cells = parseCells(row);
+          rowsHtml += `<tr>${cells.map((c) => `<td>${inlineFormat(c)}</td>`).join("")}</tr>`;
+        }
+        rowsHtml += "</tbody>";
+      }
+      rowsHtml += "</table>";
+      html += rowsHtml;
+      tableRows = [];
+    }
 
     for (const l of lines) {
       const trimmed = l.trim();
       if (trimmed.startsWith("```")) {
-        if (inList) { html += "</ul>"; inList = false; }
+        closeList();
+        flushTable();
         if (!inCode) { inCode = true; code = []; }
         else {
           html += `<pre><code>${code.join("\n")}</code></pre>`;
@@ -4056,20 +4661,40 @@
         code.push(l);
         continue;
       }
-      if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-        if (!inList) { html += "<ul>"; inList = true; }
-        html += `<li>${inlineFormat(trimmed.slice(2))}</li>`;
+      if (trimmed.startsWith("|") && trimmed.includes("|", 1)) {
+        closeList();
+        tableRows.push(trimmed);
+        continue;
+      }
+      flushTable();
+
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+        closeList();
+        html += "<hr>";
+      } else if (/^#{1,4}\s+/.test(trimmed)) {
+        closeList();
+        const m = trimmed.match(/^(#{1,4})\s+(.*)$/);
+        const lvl = m[1].length;
+        html += `<h${lvl}>${inlineFormat(m[2])}</h${lvl}>`;
+      } else if (trimmed.startsWith("&gt; ")) {
+        closeList();
+        html += `<blockquote>${inlineFormat(trimmed.slice(5))}</blockquote>`;
+      } else if (/^[-*]\s+/.test(trimmed)) {
+        if (listTag !== "ul") { closeList(); html += "<ul>"; listTag = "ul"; }
+        html += `<li>${inlineFormat(trimmed.replace(/^[-*]\s+/, ""))}</li>`;
+      } else if (/^\d+\.\s+/.test(trimmed)) {
+        if (listTag !== "ol") { closeList(); html += "<ol>"; listTag = "ol"; }
+        html += `<li>${inlineFormat(trimmed.replace(/^\d+\.\s+/, ""))}</li>`;
       } else {
-        if (inList) { html += "</ul>"; inList = false; }
-        if (/^#{1,3}\s+/.test(trimmed)) {
-          html += `<p><strong>${inlineFormat(trimmed.replace(/^#{1,3}\s+/, ""))}</strong></p>`;
-        } else if (trimmed.length > 0) {
+        closeList();
+        if (trimmed.length > 0) {
           html += `<p>${inlineFormat(trimmed)}</p>`;
         }
       }
     }
     if (inCode) html += `<pre><code>${code.join("\n")}</code></pre>`;
-    if (inList) html += "</ul>";
+    closeList();
+    flushTable();
     return html || `<p>${inlineFormat(escaped)}</p>`;
   }
 
@@ -4077,6 +4702,7 @@
     return text
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/__(.+?)__/g, "<strong>$1</strong>")
       .replace(/\*([^*\n]+?)\*/g, "<em>$1</em>");
   }
 
