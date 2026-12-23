@@ -4,6 +4,9 @@ import { ProctorMonitor } from "./proctor.js";
 const bridge = () => window.CoachBridge;
 
 let activeInterviewId = null;
+let interviewEpoch = 0;
+let activeAbortCtrl = null;
+let isFinishing = false;
 let avatar = null;
 let proctor = null;
 let mediaStream = null;
@@ -16,6 +19,7 @@ let recordStartMs = 0;
 let stabilitySamples = [];
 let micMeterRaf = null;
 let currentAudioEl = null;
+let currentSpeakCancel = null;
 let currentQuestionText = "";
 
 const el = (id) => document.getElementById(id);
@@ -63,16 +67,30 @@ function updateIntegrityBadge(score) {
   badge.classList.toggle("warn", score < 85);
 }
 
-async function speakText(text) {
+function stopSpeaking() {
+  if (currentSpeakCancel) {
+    currentSpeakCancel();
+    currentSpeakCancel = null;
+  }
+  if (currentAudioEl) {
+    try {
+      currentAudioEl.onended = null;
+      currentAudioEl.onerror = null;
+      currentAudioEl.pause();
+    } catch (_) {}
+    currentAudioEl = null;
+  }
+  try { window.speechSynthesis?.cancel(); } catch (_) {}
+  avatar?.setVolume(0);
+}
+
+async function speakText(text, epoch = interviewEpoch) {
   currentQuestionText = text;
   const qEl = el("iv-question-text");
   if (qEl) qEl.textContent = text;
 
-  if (currentAudioEl) {
-    currentAudioEl.pause();
-    currentAudioEl = null;
-  }
-  window.speechSynthesis?.cancel();
+  stopSpeaking();
+  if (epoch !== interviewEpoch) return;
 
   setInterviewerStatus("Interviewer speaking...", "speaking");
   const { authFetch, getApiBase } = bridge();
@@ -82,10 +100,14 @@ async function speakText(text) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
+      signal: activeAbortCtrl?.signal,
     });
+    if (epoch !== interviewEpoch) return;
     if (!res.ok) throw new Error("TTS fallback");
 
     const blob = await res.blob();
+    if (epoch !== interviewEpoch) return;
+
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
     currentAudioEl = audio;
@@ -95,6 +117,10 @@ async function speakText(text) {
     }
     if (audioCtx.state === "suspended") {
       await audioCtx.resume().catch(() => {});
+    }
+    if (epoch !== interviewEpoch) {
+      URL.revokeObjectURL(url);
+      return;
     }
 
     const src = audioCtx.createMediaElementSource(audio);
@@ -106,7 +132,7 @@ async function speakText(text) {
     const dataArr = new Uint8Array(analyser.frequencyBinCount);
     let playing = true;
     const pump = () => {
-      if (!playing) return;
+      if (!playing || epoch !== interviewEpoch) return;
       analyser.getByteFrequencyData(dataArr);
       let sum = 0;
       for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
@@ -116,46 +142,50 @@ async function speakText(text) {
     };
 
     await new Promise((resolve) => {
-      audio.onended = () => {
+      const cleanupAudio = () => {
+        if (!playing) return;
         playing = false;
+        currentSpeakCancel = null;
         URL.revokeObjectURL(url);
         resolve();
       };
-      audio.onerror = () => {
-        playing = false;
-        URL.revokeObjectURL(url);
-        resolve();
-      };
-      audio.play().then(() => pump()).catch(() => {
-        playing = false;
-        URL.revokeObjectURL(url);
-        resolve();
-      });
+      currentSpeakCancel = cleanupAudio;
+      audio.onended = cleanupAudio;
+      audio.onerror = cleanupAudio;
+      audio.play().then(() => pump()).catch(cleanupAudio);
     });
 
     avatar?.setVolume(0);
-    setInterviewerStatus("Your turn — speak or clarify", "idle");
+    if (epoch === interviewEpoch) {
+      setInterviewerStatus("Your turn — speak or clarify", "idle");
+    }
     return;
-  } catch (_) {
+  } catch (err) {
+    if (epoch !== interviewEpoch || err?.name === "AbortError") return;
     // Graceful fallback: browser speechSynthesis + gentle synthetic lip pulse
     if ("speechSynthesis" in window) {
       await new Promise((resolve) => {
         const utt = new SpeechSynthesisUtterance(text);
         utt.rate = 1.0;
         let simTimer = setInterval(() => {
+          if (epoch !== interviewEpoch) return;
           avatar?.setVolume(0.25 + Math.random() * 0.55);
         }, 90);
         const done = () => {
           clearInterval(simTimer);
+          currentSpeakCancel = null;
           avatar?.setVolume(0);
           resolve();
         };
+        currentSpeakCancel = done;
         utt.onend = done;
         utt.onerror = done;
         window.speechSynthesis.speak(utt);
       });
     }
-    setInterviewerStatus("Your turn — speak or clarify", "idle");
+    if (epoch === interviewEpoch) {
+      setInterviewerStatus("Your turn — speak or clarify", "idle");
+    }
   }
 }
 
@@ -220,6 +250,7 @@ function toggleRecording() {
 }
 
 function startRecording() {
+  stopSpeaking();
   showInterviewError("");
   recordedChunks = [];
   stabilitySamples = [];
@@ -304,12 +335,15 @@ async function submitTextAnswer() {
 }
 
 async function submitAnswerForm(form) {
+  const myEpoch = interviewEpoch;
   const { authFetch, getApiBase } = bridge();
   try {
     const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/answer`, {
       method: "POST",
       body: form,
+      signal: activeAbortCtrl?.signal,
     });
+    if (myEpoch !== interviewEpoch) return;
     if (!res.ok) {
       let msg = `Server error (${res.status}). Could not analyze answer.`;
       const rawText = await res.text().catch(() => "");
@@ -323,22 +357,26 @@ async function submitAnswerForm(form) {
       throw new Error(msg);
     }
     const data = await res.json();
+    if (myEpoch !== interviewEpoch) return;
     renderTurnFeedback(data);
 
     el("iv-progress-pill").textContent = `Q${data.next_turn_index} / ${data.max_turns}`;
-    await speakText(data.spoken_reply);
+    await speakText(data.spoken_reply, myEpoch);
 
-    if (data.should_end && data.report) {
+    if (myEpoch === interviewEpoch && data.should_end && data.report) {
       await finishAndShowReport(data.report);
     }
   } catch (err) {
+    if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
     showInterviewError(err.message);
     setInterviewerStatus("Your turn — speak or clarify", "idle");
   } finally {
-    el("iv-record-btn").disabled = false;
-    el("iv-record-btn").textContent = "Start Speaking";
-    el("iv-record-btn").classList.remove("recording");
-    el("iv-text-send-btn").disabled = false;
+    if (myEpoch === interviewEpoch) {
+      el("iv-record-btn").disabled = false;
+      el("iv-record-btn").textContent = "Start Speaking";
+      el("iv-record-btn").classList.remove("recording");
+      el("iv-text-send-btn").disabled = false;
+    }
   }
 }
 
@@ -369,16 +407,51 @@ function renderTurnFeedback(data) {
 }
 
 async function finishInterviewEarly() {
-  if (!activeInterviewId) return;
-  if (isRecording) {
-    try { mediaRecorder?.stop(); } catch (_) {}
-    isRecording = false;
+  if (isFinishing) return;
+  isFinishing = true;
+  interviewEpoch += 1;
+  stopSpeaking();
+
+  if (mediaRecorder) {
+    try {
+      mediaRecorder.onstop = null;
+      if (mediaRecorder.state !== "inactive") mediaRecorder.stop();
+    } catch (_) {}
   }
+  isRecording = false;
+
+  const finishBtn = el("iv-finish-btn");
+  if (finishBtn) {
+    finishBtn.disabled = true;
+    finishBtn.textContent = "Ending...";
+  }
+
+  // Abort any in-flight /start, /tts, or /answer fetch immediately
+  if (activeAbortCtrl) {
+    activeAbortCtrl.abort();
+    activeAbortCtrl = null;
+  }
+
+  const iid = activeInterviewId;
+  activeInterviewId = null;
+
+  // If user clicked End immediately before /interview/start even created an ID, exit cleanly to Coach Chat
+  if (!iid) {
+    await cleanupMedia();
+    isFinishing = false;
+    if (finishBtn) {
+      finishBtn.disabled = false;
+      finishBtn.textContent = "End & Score Interview";
+    }
+    bridge().showView("chat");
+    return;
+  }
+
   showInterviewError("");
   setInterviewerStatus("Generating final scorecard...", "thinking");
   const { authFetch, getApiBase } = bridge();
   try {
-    const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/finish`, {
+    const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(iid)}/finish`, {
       method: "POST",
     });
     if (!res.ok) {
@@ -389,11 +462,23 @@ async function finishInterviewEarly() {
     await finishAndShowReport(report);
   } catch (err) {
     showInterviewError("Could not finish interview: " + err.message);
+  } finally {
+    isFinishing = false;
+    if (finishBtn) {
+      finishBtn.disabled = false;
+      finishBtn.textContent = "End & Score Interview";
+    }
   }
 }
 
 async function finishAndShowReport(report) {
+  interviewEpoch += 1;
+  activeInterviewId = null;
   await cleanupMedia();
+  const hdr = el("iv-room-header");
+  if (hdr) hdr.style.display = "none";
+  el("iv-proctor-warning").style.display = "none";
+  el("iv-error-banner").style.display = "none";
   el("iv-room-stage").style.display = "none";
   const panel = el("iv-report-panel");
   panel.style.display = "flex";
@@ -463,11 +548,19 @@ async function finishAndShowReport(report) {
 async function cleanupMedia() {
   cancelAnimationFrame(micMeterRaf);
   micAnalyser = null;
-  if (currentAudioEl) {
-    currentAudioEl.pause();
-    currentAudioEl = null;
+  isRecording = false;
+  if (mediaRecorder) {
+    try {
+      mediaRecorder.onstop = null;
+      if (mediaRecorder.state !== "inactive") mediaRecorder.stop();
+    } catch (_) {}
+    mediaRecorder = null;
   }
-  window.speechSynthesis?.cancel();
+  stopSpeaking();
+  if (activeAbortCtrl) {
+    activeAbortCtrl.abort();
+    activeAbortCtrl = null;
+  }
   if (proctor) {
     await proctor.stop();
     proctor = null;
@@ -486,19 +579,35 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
     return;
   }
 
+  interviewEpoch += 1;
+  const myEpoch = interviewEpoch;
+  activeInterviewId = null;
+  isFinishing = false;
+
   await cleanupMedia();
+  if (myEpoch !== interviewEpoch) return;
+
+  activeAbortCtrl = new AbortController();
   showView("interview");
+  const hdr = el("iv-room-header");
+  if (hdr) hdr.style.display = "flex";
   el("iv-room-stage").style.display = "grid";
   el("iv-report-panel").style.display = "none";
   el("iv-feedback-card").style.display = "none";
   el("iv-proctor-warning").style.display = "none";
   showInterviewError("");
+  el("iv-record-btn").disabled = true;
+  el("iv-record-btn").textContent = "Preparing...";
+  el("iv-text-send-btn").disabled = true;
+  el("iv-finish-btn").disabled = false;
+  el("iv-finish-btn").textContent = "End & Score Interview";
   updateCamTag("Initializing camera...", "ok");
   updateIntegrityBadge(100);
 
   // Initialize 3D avatar and request camera + microphone right away (user gesture)
   avatar = new InterviewerAvatar3D(el("iv-avatar-canvas"));
   await avatar.init();
+  if (myEpoch !== interviewEpoch) return;
   setInterviewerStatus("Enabling camera & microphone...", "thinking");
 
   try {
@@ -514,22 +623,27 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
       onFaceState: ({ label, level }) => updateCamTag(label, level),
       onWarning: showProctorWarning,
       onViolationFlush: async (events) => {
-        if (!activeInterviewId) return;
+        if (!activeInterviewId || myEpoch !== interviewEpoch) return;
         const r = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/proctor-events`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ events }),
         });
-        if (r.ok) {
+        if (r.ok && myEpoch === interviewEpoch) {
           const d = await r.json();
           updateIntegrityBadge(d.integrity_score);
         }
       },
     });
     mediaStream = await proctor.start();
+    if (myEpoch !== interviewEpoch) {
+      await cleanupMedia();
+      return;
+    }
     startMicMeter();
   } catch (err) {
     await cleanupMedia();
+    if (myEpoch !== interviewEpoch) return;
     alert("Camera & microphone are required for the proctored mock interview: " + err.message);
     showView("chat");
     return;
@@ -541,16 +655,24 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId, interview_type: interviewType }),
+      signal: activeAbortCtrl.signal,
     });
+    if (myEpoch !== interviewEpoch) return;
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
       throw new Error(e.detail || "Could not start mock interview.");
     }
     const data = await res.json();
+    if (myEpoch !== interviewEpoch) return;
+
     activeInterviewId = data.interview_id;
     el("iv-progress-pill").textContent = `Q${data.turn_index} / ${data.max_turns}`;
-    await speakText(data.question_text);
+    el("iv-record-btn").disabled = false;
+    el("iv-record-btn").textContent = "Start Speaking";
+    el("iv-text-send-btn").disabled = false;
+    await speakText(data.question_text, myEpoch);
   } catch (err) {
+    if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
     await cleanupMedia();
     alert(err.message);
     showView("chat");
