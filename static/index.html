@@ -561,12 +561,14 @@
   #view-chat {
     flex-direction: column;
     position: relative;
+    min-height: 0;
   }
 
   .chat-scroll-area {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    padding: 24px 18px 140px;
+    padding: 24px 18px 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -575,6 +577,7 @@
   .messages-thread {
     width: 100%;
     max-width: 760px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -584,6 +587,7 @@
     display: flex;
     gap: 14px;
     width: 100%;
+    min-width: 0;
   }
   .message-row.user {
     justify-content: flex-end;
@@ -605,6 +609,8 @@
   }
 
   .msg-body {
+    flex: 1;
+    min-width: 0;
     max-width: 84%;
     display: flex;
     flex-direction: column;
@@ -612,6 +618,7 @@
   }
 
   .message-row.user .msg-body {
+    flex: 0 1 auto;
     max-width: 76%;
     align-items: flex-end;
   }
@@ -620,6 +627,7 @@
     font-size: 15px;
     line-height: 1.65;
     color: var(--text-primary);
+    overflow-wrap: anywhere;
   }
 
   .message-row.user .msg-bubble {
@@ -643,31 +651,39 @@
     margin-bottom: 2px;
   }
 
-  .msg-bubble p { margin-bottom: 8px; }
-  .msg-bubble p:last-child { margin-bottom: 0; }
-  .msg-bubble ul { margin: 4px 0 8px; padding-left: 20px; }
-  .msg-bubble li { margin-bottom: 3px; }
-  .msg-bubble strong { color: var(--text-primary); font-weight: 600; }
-  .msg-bubble code {
+  .msg-bubble p, .dsa-card p { margin-bottom: 8px; }
+  .msg-bubble p:last-child, .dsa-card p:last-child { margin-bottom: 0; }
+  .msg-bubble ul, .dsa-card ul { margin: 4px 0 8px; padding-left: 20px; }
+  .msg-bubble li, .dsa-card li { margin-bottom: 3px; }
+  .msg-bubble strong, .dsa-card strong { color: var(--text-primary); font-weight: 600; }
+  .msg-bubble em, .dsa-card em { color: var(--text-primary); font-style: italic; font-weight: 600; }
+  .msg-bubble code, .dsa-card code {
     font-family: var(--font-mono);
     font-size: 13px;
     background: rgba(91, 140, 255, 0.14);
     border-radius: 4px;
     padding: 1px 5px;
+    overflow-wrap: anywhere;
   }
-  .msg-bubble pre {
+  .msg-bubble pre, .dsa-card pre {
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 12px 14px;
-    margin: 10px 0;
+    margin: 8px 0;
+    max-width: 100%;
     overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
-  .msg-bubble pre code {
+  .msg-bubble pre code, .dsa-card pre code {
     background: none;
     padding: 0;
     font-size: 13px;
     line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 
   .msg-actions {
@@ -693,14 +709,14 @@
   }
   .msg-action-btn:hover { color: var(--text-primary); }
 
-  /* Floating ChatGPT Composer */
+  /* Docked Chat Composer (prevents overlap over message/DSA cards) */
   .composer-fixed-bottom {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, transparent 0%, var(--bg-main) 35%);
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
+    padding: 10px 18px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg-main);
+    border-top: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -924,31 +940,40 @@
   #view-interview {
     flex: 1;
     min-height: 0;
-    padding: 14px 20px;
+    padding: 16px 20px;
     overflow-y: auto;
     display: none;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+  }
+  /* Locked single-screen 4-row grid on laptop/desktop while live interview is active */
+  .app-shell.room-focus #view-interview {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding: 10px 16px;
+    gap: 10px;
   }
   .iv-room-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
-    max-width: 1240px;
     width: 100%;
-    margin: 0 auto;
-    padding: 10px 14px;
+    padding: 8px 14px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 12px;
   }
   .iv-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .iv-header-actions { display: flex; align-items: center; gap: 8px; }
   .iv-pill {
     font-size: 12px;
     font-weight: 600;
-    padding: 5px 11px;
+    padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid var(--border-strong);
     background: var(--bg-input);
@@ -963,9 +988,9 @@
     border: 1px solid rgba(240, 106, 106, 0.55);
     color: #ffd5d5;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
-    padding: 7px 16px;
+    padding: 6px 14px;
     border-radius: 8px;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
@@ -975,156 +1000,81 @@
     border-color: var(--danger);
   }
   .iv-end-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-  .iv-proctor-warning {
-    display: none;
-    max-width: 1240px;
-    width: 100%;
-    margin: 0 auto;
-    padding: 10px 14px;
-    border-radius: 10px;
-    background: var(--warning-soft);
-    border: 1px solid rgba(245, 184, 65, 0.45);
-    color: var(--warning);
-    font-size: 13px;
-  }
+
+  /* Row 2: equal 1fr 1fr height-filling panels for 3D Interviewer + Candidate Camera */
   .iv-room-stage {
     display: grid;
-    grid-template-columns: 1.55fr 0.95fr;
-    gap: 16px;
-    max-width: 1240px;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
     width: 100%;
-    margin: 0 auto;
-    align-items: start;
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
   }
   .iv-stage-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 14px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
+    min-height: 0;
+    height: 100%;
   }
   .iv-hero-stage {
     position: relative;
     width: 100%;
-    border-radius: 12px;
+    flex: 1;
+    min-height: 0;
+    border-radius: 10px;
     overflow: hidden;
     background: var(--bg-main);
     border: 1px solid var(--border);
   }
   #iv-avatar-canvas {
     width: 100%;
-    height: clamp(380px, 58vh, 540px);
+    height: 100%;
     background: var(--bg-main);
   }
   .iv-hero-top {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    top: 10px;
+    left: 10px;
+    right: 10px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    justify-content: flex-start;
     pointer-events: none;
+    z-index: 4;
   }
-  .iv-hero-top > * { pointer-events: auto; }
   .iv-avatar-status-pill {
     font-size: 12px;
-    font-weight: 500;
-    padding: 5px 11px;
+    font-weight: 600;
+    padding: 4px 11px;
     border-radius: 999px;
-    background: rgba(14, 20, 32, 0.78);
+    background: rgba(14, 20, 32, 0.8);
     backdrop-filter: blur(8px);
     border: 1px solid var(--border-strong);
-    color: var(--text-primary);
-  }
-  .iv-question-overlay {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    background: rgba(16, 21, 32, 0.84);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    padding: 12px 15px;
-    max-height: 36%;
-    overflow-y: auto;
-  }
-  .iv-question-label {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--accent);
-    margin-bottom: 4px;
-  }
-  .iv-question-box {
-    font-family: var(--font-serif);
-    font-size: 16.5px;
-    line-height: 1.5;
     color: var(--text-primary);
   }
   .iv-video-wrap {
     position: relative;
     width: 100%;
-    aspect-ratio: 16 / 10;
-    max-height: 170px;
+    flex: 1;
+    min-height: 0;
     border-radius: 10px;
     overflow: hidden;
-    background: var(--bg-input);
+    background: #0d121b;
     border: 1px solid var(--border);
-  }
-  .iv-transcript-card {
-    background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .iv-transcript-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    font-size: 11.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-secondary);
-  }
-  .iv-transcript-list {
-    max-height: 210px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 13px;
-    line-height: 1.48;
-  }
-  .iv-tr-item {
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-  }
-  .iv-tr-item.q { border-left: 3px solid var(--accent); }
-  .iv-tr-item.a { border-left: 3px solid var(--success); }
-  .iv-tr-meta { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; }
-  .iv-record-btn-sub {
-    display: block;
-    font-size: 11.5px;
-    font-weight: 500;
-    opacity: 0.85;
-    margin-top: 2px;
+    justify-content: center;
   }
   #iv-self-video {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     transform: scaleX(-1);
   }
   .iv-cam-tag {
@@ -1138,20 +1088,168 @@
     background: rgba(14, 20, 32, 0.85);
     border: 1px solid rgba(60, 201, 142, 0.5);
     color: var(--success);
+    z-index: 4;
   }
   .iv-cam-tag.warn { border-color: rgba(245, 184, 65, 0.55); color: var(--warning); }
   .iv-cam-tag.danger { border-color: rgba(240, 106, 106, 0.65); color: var(--danger); }
+  /* Floating overlay inside the camera panel so layout never jumps */
+  .iv-proctor-warning {
+    display: none;
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 5;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: rgba(22, 27, 38, 0.88);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(245, 184, 65, 0.65);
+    color: var(--warning);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    pointer-events: none;
+  }
+
+  /* Row 3: Full-width Current Question Strip */
+  .iv-question-strip {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .iv-question-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+  }
+  .iv-question-box {
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+    line-height: 1.45;
+    color: var(--text-primary);
+    max-height: 76px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  /* Row 4: Controls Bar */
+  .iv-controls-bar {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  .iv-controls-bar .iv-record-btn {
+    width: auto;
+    min-width: 195px;
+    padding: 9px 16px;
+    font-size: 13.5px;
+    flex-shrink: 0;
+  }
+  .iv-controls-bar .iv-text-row {
+    flex: 1;
+    min-width: 180px;
+  }
+  .iv-controls-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Side Transcript Drawer */
+  .iv-transcript-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 12, 20, 0.55);
+    z-index: 58;
+  }
+  .iv-transcript-backdrop.open { display: block; }
+  .iv-transcript-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(390px, 92vw);
+    background: var(--bg-card);
+    border-left: 1px solid var(--border-strong);
+    z-index: 60;
+    transform: translateX(100%);
+    transition: transform 0.22s ease;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+    box-shadow: -14px 0 36px rgba(0, 0, 0, 0.5);
+  }
+  .iv-transcript-drawer.open { transform: translateX(0); }
+  .iv-transcript-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-primary);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .iv-transcript-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  .iv-tr-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+  }
+  .iv-tr-item.q { border-left: 3px solid var(--accent); }
+  .iv-tr-item.a { border-left: 3px solid var(--success); }
+  .iv-tr-meta { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; }
+  .iv-record-btn-sub {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.85;
+    margin-top: 1px;
+  }
   .iv-error-banner {
     display: none;
-    max-width: 1240px;
-    width: 100%;
-    margin: 0 auto;
-    padding: 10px 14px;
+    position: fixed;
+    bottom: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(560px, 92vw);
+    z-index: 55;
+    padding: 9px 14px;
     border-radius: 10px;
-    background: var(--danger-soft);
-    border: 1px solid rgba(240, 106, 106, 0.45);
+    background: rgba(32, 39, 53, 0.96);
+    border: 1px solid rgba(240, 106, 106, 0.65);
     color: #ffd5d5;
     font-size: 13px;
+    box-shadow: var(--shadow-card);
   }
   .iv-briefing-card {
     display: none;
@@ -1448,7 +1546,7 @@
   .rec-card-meta { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
   .rec-card-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 
-  /* --- Home Dashboard View (#view-home) --- */
+  /* --- Post-Interview Home: Past Interviews & Performance Analysis (#view-home) --- */
   #view-home {
     flex: 1;
     min-height: 0;
@@ -1466,23 +1564,18 @@
     flex-direction: column;
     gap: 18px;
   }
-  .home-hero-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 22px 24px;
+  .home-analysis-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 18px;
+    gap: 12px;
     flex-wrap: wrap;
-    box-shadow: var(--shadow-card);
   }
-  .home-target-meta { display: flex; flex-direction: column; gap: 8px; min-width: 240px; flex: 1; }
-  .home-kicker { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
-  .home-target-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .home-target-line h2 { font-size: 23px; font-weight: 600; }
-  .home-status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); }
+  .home-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
   .home-status-pill {
     font-size: 12px;
     font-weight: 600;
@@ -1492,58 +1585,37 @@
     background: var(--bg-input);
   }
   .home-status-pill.ok { color: var(--success); border-color: rgba(60, 201, 142, 0.45); background: var(--success-soft); }
-  .home-status-pill.missing { color: var(--warning); border-color: rgba(245, 184, 65, 0.45); background: var(--warning-soft); }
-  .home-hero-cta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
-  }
-  .home-mock-cta {
-    background: var(--btn-primary-bg);
-    color: var(--btn-primary-text);
-    border: none;
-    border-radius: 12px;
-    padding: 15px 26px;
-    font-family: inherit;
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.12s;
-  }
-  .home-mock-cta:hover { background: var(--btn-primary-hover); }
-  .home-mock-cta:active { transform: translateY(1px); }
-  .home-cards-grid {
+  .home-status-pill.warn { color: var(--warning); border-color: rgba(245, 184, 65, 0.45); background: var(--warning-soft); }
+  .home-insight-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 14px;
   }
-  .home-action-card {
+  .home-insight-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 18px 20px;
-    text-align: left;
-    cursor: pointer;
-    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .home-insight-card h3 { font-size: 17px; color: var(--text-primary); }
+  .home-insight-list {
+    padding-left: 18px;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    transition: border-color 0.15s, background 0.15s, transform 0.12s;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    line-height: 1.5;
   }
-  .home-action-card:hover {
-    border-color: var(--accent);
-    background: var(--bg-surface);
-    transform: translateY(-1px);
-  }
-  .home-action-card h3 { font-size: 17px; color: var(--text-primary); }
-  .home-action-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
   .home-past-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 18px 20px;
-    display: none;
+    display: flex;
     flex-direction: column;
     gap: 12px;
   }
@@ -1552,7 +1624,7 @@
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 11px 14px;
+    padding: 12px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1563,33 +1635,7 @@
   }
   .home-past-row:hover { border-color: var(--accent); background: var(--bg-surface); }
 
-  /* --- Chat Enhancements: DSA Quick Chips, DSA Card & Empty State --- */
-  .dsa-quick-bar {
-    width: 100%;
-    max-width: 760px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 8px;
-  }
-  .dsa-chip-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .dsa-chip-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-right: 2px; }
-  .dsa-chip {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    border-radius: 999px;
-    padding: 5px 11px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    font-family: inherit;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-  }
-  .dsa-chip:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
-  .dsa-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text-primary); font-weight: 600; }
+  /* --- Chat Enhancements: DSA Card & Empty State --- */
 
   .dsa-card {
     background: var(--bg-card);
@@ -1600,6 +1646,9 @@
     flex-direction: column;
     gap: 12px;
     margin-top: 2px;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
   }
   .dsa-card-head {
     display: flex;
@@ -1610,7 +1659,7 @@
     padding-bottom: 8px;
   }
   .dsa-card-title { font-family: var(--font-serif); font-size: 17px; font-weight: 600; color: var(--text-primary); }
-  .dsa-card-body { font-size: 14.5px; line-height: 1.6; color: var(--text-primary); }
+  .dsa-card-body { font-size: 14.5px; line-height: 1.6; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
   .dsa-section {
     background: var(--bg-input);
     border: 1px solid var(--border);
@@ -1618,6 +1667,8 @@
     padding: 10px 13px;
     font-size: 13.5px;
     line-height: 1.55;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .dsa-section-label {
     font-size: 11px;
@@ -1680,14 +1731,34 @@
   .empty-prompt-btn:hover { border-color: var(--accent); background: var(--bg-surface); }
 
   @media (max-width: 900px) {
-    #view-interview { padding: 10px 12px; }
-    .iv-room-stage { grid-template-columns: 1fr; }
-    #iv-avatar-canvas { height: 310px; }
-    .iv-question-box { font-size: 14.5px; }
     #view-home { padding: 16px; }
-    .home-cards-grid, .empty-prompts-grid { grid-template-columns: 1fr; }
-    .home-hero-cta { width: 100%; align-items: stretch; }
-    .chat-scroll-area { padding-bottom: 185px; }
+    .empty-prompts-grid, .home-insight-grid { grid-template-columns: 1fr; }
+    .iv-controls-bar { flex-wrap: wrap; }
+  }
+
+  /* Mobile (< 768px): stack Camera, Interviewer, Question, Controls vertically with page scroll */
+  @media (max-width: 767px) {
+    .app-shell.room-focus #view-interview {
+      display: flex !important;
+      flex-direction: column;
+      height: 100dvh;
+      max-height: none;
+      overflow-y: auto;
+      padding: 10px 12px;
+      gap: 10px;
+    }
+    .iv-room-stage {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+      flex: none;
+    }
+    .iv-camera-panel { order: 1; height: 240px; flex: none; }
+    .iv-avatar-panel { order: 2; height: 260px; flex: none; }
+    .iv-question-box { font-size: 14.5px; max-height: 130px; }
+    .iv-controls-bar { flex-direction: column; align-items: stretch; }
+    .iv-controls-bar .iv-record-btn { width: 100%; min-width: 0; }
+    .iv-controls-actions { justify-content: space-between; flex-wrap: wrap; }
   }
 </style>
 </head>
@@ -1709,15 +1780,7 @@
       </button>
     </div>
 
-    <button class="btn-new-chat" id="btn-sidebar-home" style="margin-bottom:4px;">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-        <polyline points="9 22 9 12 15 12 15 22"></polyline>
-      </svg>
-      <span>Home</span>
-    </button>
-
-    <button class="btn-new-chat" id="btn-sidebar-new" style="margin-top:0; margin-bottom:10px;">
+    <button class="btn-new-chat" id="btn-sidebar-new" style="margin-bottom:4px;">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -1725,7 +1788,15 @@
       <span>New chat</span>
     </button>
 
-    <button class="btn-new-chat" id="btn-sidebar-records" style="margin-top:-6px; margin-bottom:10px;">
+    <button class="btn-new-chat" id="btn-sidebar-home" style="display:none; margin-top:0; margin-bottom:4px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span>Home</span>
+    </button>
+
+    <button class="btn-new-chat" id="btn-sidebar-records" style="margin-top:0; margin-bottom:10px;">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polygon points="23 7 16 12 23 17 23 7"></polygon>
         <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
@@ -1811,51 +1882,39 @@
       </div>
     </section>
 
-    <!-- View 1.5: Home Dashboard (shown after login) -->
+    <!-- View 1.5: Home — Past Interviews & Improvement Analysis (unlocked after mock interviews) -->
     <section class="view-panel" id="view-home">
       <div class="home-wrap">
-        <div class="home-hero-card">
-          <div class="home-target-meta">
-            <span class="home-kicker">Your Target Role</span>
-            <div class="home-target-line">
-              <h2 id="home-target-title">No target role set</h2>
-              <button type="button" class="btn-action-small" id="home-change-target-btn">Change</button>
-            </div>
-            <div class="home-status-row">
-              <span class="home-status-pill missing" id="home-resume-badge">Resume: Not uploaded</span>
-              <button type="button" class="btn-action-small" id="home-upload-resume-btn">Upload resume</button>
-            </div>
+        <div class="home-analysis-header">
+          <div>
+            <h2 style="font-size:22px; font-weight:600;">Past Interviews &amp; Analysis</h2>
+            <p style="font-size:13px; color:var(--text-secondary); margin-top:3px;">Track your completed mock interviews, where you are lagging, and what to improve next.</p>
           </div>
-          <div class="home-hero-cta">
-            <button type="button" class="home-mock-cta" id="home-start-mock-btn">Start mock interview</button>
-            <button type="button" class="btn-icon-ghost" id="home-open-records-btn">Saved video records →</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-action-small" id="home-refresh-btn">Refresh</button>
+            <button type="button" class="btn-action-small" id="home-back-btn">Back</button>
           </div>
         </div>
 
-        <div class="home-cards-grid">
-          <button type="button" class="home-action-card" id="home-card-dsa">
-            <h3>DSA practice</h3>
-            <p>Solve coding problems by topic and difficulty with hints when stuck.</p>
-          </button>
-          <button type="button" class="home-action-card" id="home-card-hr">
-            <h3>HR questions</h3>
-            <p>Practice behavioral STAR answers tailored to your background.</p>
-          </button>
-          <button type="button" class="home-action-card" id="home-card-company">
-            <h3>Company research</h3>
-            <p>Review interview stages, culture, and recent company highlights.</p>
-          </button>
-          <button type="button" class="home-action-card" id="home-card-resume">
-            <h3>Resume gaps</h3>
-            <p>Spot strengths, missing skills, and the best projects to highlight.</p>
-          </button>
+        <div class="home-stats-grid" id="home-stats-grid"></div>
+
+        <div class="home-insight-grid" id="home-insight-grid" style="display:none;">
+          <div class="home-insight-card">
+            <h3>Where you are lagging</h3>
+            <ul class="home-insight-list" id="home-lagging-list"></ul>
+          </div>
+          <div class="home-insight-card">
+            <h3>What you need to improve</h3>
+            <ul class="home-insight-list" id="home-improve-list"></ul>
+          </div>
         </div>
 
         <div class="home-past-card" id="home-past-section">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <h3 style="font-size:18px;">Past interviews</h3>
-            <span style="font-size:12px; color:var(--text-secondary);">Click any session to open its scorecard</span>
+            <span style="font-size:12px; color:var(--text-secondary);">Click any session to open its full scorecard</span>
           </div>
+          <div id="home-past-empty" style="font-size:13px; color:var(--text-secondary); display:none;"></div>
           <div class="home-past-list" id="home-past-list"></div>
         </div>
       </div>
@@ -1937,20 +1996,6 @@
       </div>
 
       <div class="composer-fixed-bottom">
-        <div class="dsa-quick-bar" id="dsa-quick-bar">
-          <div class="dsa-chip-group" id="dsa-diff-chips">
-            <span class="dsa-chip-label">Level:</span>
-            <button type="button" class="dsa-chip" data-diff="easy">Easy</button>
-            <button type="button" class="dsa-chip active" data-diff="medium">Medium</button>
-            <button type="button" class="dsa-chip" data-diff="hard">Hard</button>
-          </div>
-          <div class="dsa-chip-group" id="dsa-topic-chips">
-            <span class="dsa-chip-label">DSA:</span>
-            <button type="button" class="dsa-chip" data-topic="arrays and hashing">Arrays &amp; Hashing</button>
-            <button type="button" class="dsa-chip" data-topic="trees and graphs">Trees &amp; Graphs</button>
-            <button type="button" class="dsa-chip" data-topic="dynamic programming">DP</button>
-          </div>
-        </div>
         <div class="chips-row" id="chips-container"></div>
         <div class="composer-capsule">
           <button type="button" class="composer-plus-btn" id="composer-plus" title="Add prompt suggestion">+</button>
@@ -2048,6 +2093,7 @@
         </div>
       </div>
 
+      <!-- Row 1: Room Top Bar -->
       <div class="iv-room-header" id="iv-room-header">
         <div class="iv-pills">
           <span class="iv-pill" id="iv-progress-pill">Q1 / 6</span>
@@ -2057,56 +2103,71 @@
           <span class="iv-pill" id="iv-integrity-pill">Integrity: 100%</span>
           <span class="iv-proctor-status" id="iv-proctor-status">Initializing proctor...</span>
         </div>
-        <button type="button" class="iv-end-btn" id="iv-finish-btn">End</button>
+        <div class="iv-header-actions">
+          <button type="button" class="btn-action-small" id="iv-transcript-toggle-btn">Transcript (0)</button>
+          <button type="button" class="iv-end-btn" id="iv-finish-btn">End</button>
+        </div>
       </div>
 
-      <div class="iv-proctor-warning" id="iv-proctor-warning"></div>
       <div class="iv-error-banner" id="iv-error-banner"></div>
 
+      <!-- Row 2: Equal 1fr 1fr Interviewer (left) + Camera (right) -->
       <div class="iv-room-stage" id="iv-room-stage">
-        <div class="iv-stage-card" style="padding:12px;">
+        <div class="iv-stage-card iv-avatar-panel">
           <div class="iv-hero-stage">
             <div id="iv-avatar-canvas"></div>
             <div class="iv-hero-top">
-              <span class="iv-avatar-status-pill" id="iv-avatar-status">Preparing interviewer...</span>
-              <button type="button" class="btn-action-small" id="iv-replay-btn">Replay Question</button>
-            </div>
-            <div class="iv-question-overlay">
-              <div class="iv-question-label">Current Question</div>
-              <div class="iv-question-box" id="iv-question-text">Connecting to your AI interviewer...</div>
+              <span class="iv-avatar-status-pill" id="iv-avatar-status">Preparing...</span>
             </div>
           </div>
-          <div class="iv-feedback-card" id="iv-feedback-card"></div>
         </div>
 
-        <div class="iv-stage-card">
+        <div class="iv-stage-card iv-camera-panel">
           <div class="iv-video-wrap">
             <video id="iv-self-video" autoplay muted playsinline></video>
+            <div class="iv-proctor-warning" id="iv-proctor-warning"></div>
             <div class="iv-cam-tag" id="iv-cam-tag">Initializing camera...</div>
           </div>
           <div class="iv-mic-meter" title="Microphone level">
             <div id="iv-mic-fill"></div>
           </div>
-          <button type="button" class="iv-record-btn" id="iv-record-btn">Start answering</button>
-          <div class="iv-text-row">
-            <input id="iv-text-input" type="text" placeholder="Type your answer or ask to clarify...">
-            <button type="button" class="btn-action-small primary" id="iv-text-send-btn">Send</button>
-          </div>
-          <label class="iv-handsfree-row">
-            <span>Auto-interrupt on voice (headphones)</span>
-            <input type="checkbox" id="iv-live-auto-interrupt">
-          </label>
-          <div class="iv-transcript-card">
-            <div class="iv-transcript-head">
-              <span>Live Transcript</span>
-              <span id="iv-transcript-count" style="color:var(--text-muted); font-weight:500;">0 turns</span>
-            </div>
-            <div class="iv-transcript-list" id="iv-transcript-list">
-              <div style="color:var(--text-muted); font-size:12.5px;">Your answers and interviewer replies will appear here live.</div>
-            </div>
-          </div>
         </div>
       </div>
+
+      <!-- Row 3: Current Question Strip (full width) -->
+      <div class="iv-question-strip" id="iv-question-strip" style="display:none;">
+        <div class="iv-question-label">Current Question</div>
+        <div class="iv-question-box" id="iv-question-text">Connecting to your AI interviewer...</div>
+      </div>
+
+      <!-- Row 4: Room Controls Bar -->
+      <div class="iv-controls-bar" id="iv-controls-bar" style="display:none;">
+        <button type="button" class="iv-record-btn" id="iv-record-btn">Start answering</button>
+        <div class="iv-text-row">
+          <input id="iv-text-input" type="text" placeholder="Type your answer or ask to clarify...">
+          <button type="button" class="btn-action-small primary" id="iv-text-send-btn">Send</button>
+        </div>
+        <div class="iv-controls-actions">
+          <button type="button" class="btn-action-small" id="iv-replay-btn">Replay Question</button>
+          <label class="iv-handsfree-row" style="gap:6px; cursor:pointer;" title="Auto-interrupt on voice (headphones)">
+            <input type="checkbox" id="iv-live-auto-interrupt">
+            <span>Auto-interrupt</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Side Transcript Drawer (collapsed by default) -->
+      <div class="iv-transcript-backdrop" id="iv-transcript-backdrop"></div>
+      <aside class="iv-transcript-drawer" id="iv-transcript-drawer" aria-hidden="true">
+        <div class="iv-transcript-head">
+          <span>Live Transcript (<span id="iv-transcript-count">0 entries</span>)</span>
+          <button type="button" class="btn-action-small" id="iv-transcript-close-btn">Close</button>
+        </div>
+        <div class="iv-feedback-card" id="iv-feedback-card"></div>
+        <div class="iv-transcript-list" id="iv-transcript-list">
+          <div style="color:var(--text-muted); font-size:12.5px;">Your answers and interviewer replies will appear here live.</div>
+        </div>
+      </aside>
 
       <div id="iv-report-panel"></div>
     </section>
@@ -2195,23 +2256,14 @@
   const viewInterview = document.getElementById("view-interview");
   const viewRecords = document.getElementById("view-records");
 
-  const homeTargetTitle = document.getElementById("home-target-title");
-  const homeChangeTargetBtn = document.getElementById("home-change-target-btn");
-  const homeResumeBadge = document.getElementById("home-resume-badge");
-  const homeUploadResumeBtn = document.getElementById("home-upload-resume-btn");
-  const homeStartMockBtn = document.getElementById("home-start-mock-btn");
-  const homeOpenRecordsBtn = document.getElementById("home-open-records-btn");
-  const homeCardDsa = document.getElementById("home-card-dsa");
-  const homeCardHr = document.getElementById("home-card-hr");
-  const homeCardCompany = document.getElementById("home-card-company");
-  const homeCardResume = document.getElementById("home-card-resume");
-  const homePastSection = document.getElementById("home-past-section");
+  const homeRefreshBtn = document.getElementById("home-refresh-btn");
+  const homeBackBtn = document.getElementById("home-back-btn");
+  const homeStatsGrid = document.getElementById("home-stats-grid");
+  const homeInsightGrid = document.getElementById("home-insight-grid");
+  const homeLaggingList = document.getElementById("home-lagging-list");
+  const homeImproveList = document.getElementById("home-improve-list");
+  const homePastEmpty = document.getElementById("home-past-empty");
   const homePastList = document.getElementById("home-past-list");
-
-  const dsaDiffChips = document.getElementById("dsa-diff-chips");
-  const dsaTopicChips = document.getElementById("dsa-topic-chips");
-  let selectedDsaDiff = "medium";
-  let activeCanContinue = false;
 
   const modeChatBtn = document.getElementById("mode-chat-btn");
   const modeInterviewBtn = document.getElementById("mode-interview-btn");
@@ -2298,92 +2350,13 @@
   sidebarBrandBtn.addEventListener("click", (e) => {
     e.preventDefault();
     if (window.innerWidth <= 768) sidebar.classList.remove("open");
-    showView("home");
-  });
-
-  // Home screen actions
-  function getActiveSessionObj() {
-    if (threadId && sessionsCache.some((s) => s.id === threadId)) {
-      return sessionsCache.find((s) => s.id === threadId);
-    }
-    const saved = localStorage.getItem(ACTIVE_THREAD_KEY);
-    if (saved && sessionsCache.some((s) => s.id === saved)) {
-      return sessionsCache.find((s) => s.id === saved);
-    }
-    return sessionsCache[0] || null;
-  }
-
-  function parseRoleAndCompany(title) {
-    if (!title || !title.includes(" @ ")) return { role: "", company: "" };
-    const [r, c] = title.split(" @ ", 2);
-    return { role: r.trim(), company: c.trim() };
-  }
-
-  function openSetupPrefilled(notice = "") {
-    const active = getActiveSessionObj();
-    const parsed = parseRoleAndCompany(active?.title || "");
     clearChatUI();
-    if (parsed.company) companyInput.value = parsed.company;
-    if (parsed.role) roleInput.value = parsed.role;
     showView("setup");
-    if (notice) showError(setupError, notice);
-  }
-
-  homeChangeTargetBtn.addEventListener("click", () => openSetupPrefilled());
-  homeUploadResumeBtn.addEventListener("click", () => openSetupPrefilled());
-  homeOpenRecordsBtn.addEventListener("click", () => window.openRecordsView?.());
-
-  homeStartMockBtn.addEventListener("click", async () => {
-    const active = getActiveSessionObj();
-    if (!active) {
-      openSetupPrefilled("Set your target company, role, and upload your resume first to start a mock interview.");
-      return;
-    }
-    threadId = active.id;
-    localStorage.setItem(ACTIVE_THREAD_KEY, threadId);
-    localStorage.setItem(ACTIVE_TITLE_KEY, active.title);
-    if (!activeCanContinue) {
-      openSetupPrefilled("Please upload your resume for this session before starting a mock interview.");
-      return;
-    }
-    window.openMockInterviewBriefing?.(threadId, "mixed", "medium");
   });
 
-  async function launchPracticeFromHome(kind) {
-    const active = getActiveSessionObj();
-    if (!active || !activeCanContinue) {
-      openSetupPrefilled("Enter your target company, role, and upload your resume to start practicing.");
-      return;
-    }
-    await openSessionById(active.id, active.title);
-    if (kind === "dsa") {
-      inputEl.focus();
-      document.getElementById("dsa-quick-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    } else if (kind === "hr") {
-      sendMessage("Give me a behavioral HR question on teamwork or ownership");
-    } else if (kind === "company") {
-      sendMessage("Tell me about the company's interview process, culture, and recent news");
-    } else if (kind === "resume") {
-      sendMessage("Based on my resume, what strengths and gaps should I brush up on for this role?");
-    }
-  }
-
-  homeCardDsa.addEventListener("click", () => launchPracticeFromHome("dsa"));
-  homeCardHr.addEventListener("click", () => launchPracticeFromHome("hr"));
-  homeCardCompany.addEventListener("click", () => launchPracticeFromHome("company"));
-  homeCardResume.addEventListener("click", () => launchPracticeFromHome("resume"));
-
-  // DSA quick chips in Chat
-  dsaDiffChips?.addEventListener("click", (e) => {
-    const btn = e.target.closest(".dsa-chip[data-diff]");
-    if (!btn) return;
-    selectedDsaDiff = btn.dataset.diff;
-    dsaDiffChips.querySelectorAll(".dsa-chip").forEach((c) => c.classList.toggle("active", c === btn));
-  });
-  dsaTopicChips?.addEventListener("click", (e) => {
-    const btn = e.target.closest(".dsa-chip[data-topic]");
-    if (!btn) return;
-    sendMessage(`Give me a ${selectedDsaDiff} DSA question on ${btn.dataset.topic}`);
+  homeRefreshBtn.addEventListener("click", () => refreshPastInterviewsView(true));
+  homeBackBtn.addEventListener("click", () => {
+    showView(threadId ? "chat" : "setup");
   });
 
   logoutBtn.addEventListener("click", logout);
@@ -2481,13 +2454,13 @@
     } else if (view === "home") {
       topAuthBrand.style.display = "none";
       topSessionWrap.style.display = "flex";
-      topTitle.textContent = "Home";
+      topTitle.textContent = "Past Interviews & Analysis";
       topActions.style.display = "none";
-      refreshHomeView();
+      refreshPastInterviewsView(true);
     } else if (view === "setup") {
       topAuthBrand.style.display = "none";
       topSessionWrap.style.display = "flex";
-      topTitle.textContent = "New Practice Session";
+      topTitle.textContent = "New chat";
       topActions.style.display = "none";
     } else if (view === "chat") {
       topAuthBrand.style.display = "none";
@@ -2661,7 +2634,7 @@
       userEmail = (me.email || email).toLowerCase();
       authPassword.value = "";
       authName.value = "";
-      await enterApp();
+      await enterApp(true);
     } catch (err) {
       if (err instanceof AuthError) return;
       showError(authError, err.message);
@@ -2676,46 +2649,9 @@
     el.style.display = "block";
   }
 
-  async function refreshHomeView() {
-    const active = getActiveSessionObj();
-    if (!active) {
-      activeCanContinue = false;
-      homeTargetTitle.textContent = "No target role set";
-      homeResumeBadge.textContent = "Resume: Not uploaded";
-      homeResumeBadge.className = "home-status-pill missing";
-      homeUploadResumeBtn.textContent = "Upload resume";
-      homePastSection.style.display = "none";
-      homePastList.innerHTML = "";
-      return;
-    }
-
-    threadId = active.id;
-    homeTargetTitle.textContent = active.title || "Practice Session";
+  async function refreshPastInterviewsView(renderFull = false) {
     try {
-      const stRes = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(active.id)}/status`);
-      if (stRes.ok) {
-        const st = await stRes.json();
-        activeCanContinue = Boolean(st.can_continue);
-      } else {
-        activeCanContinue = false;
-      }
-    } catch (_) {
-      activeCanContinue = false;
-    }
-
-    if (activeCanContinue) {
-      homeResumeBadge.textContent = "Resume: Ready";
-      homeResumeBadge.className = "home-status-pill ok";
-      homeUploadResumeBtn.textContent = "Upload new";
-    } else {
-      homeResumeBadge.textContent = "Resume: Not uploaded";
-      homeResumeBadge.className = "home-status-pill missing";
-      homeUploadResumeBtn.textContent = "Upload resume";
-    }
-
-    // Load saved mock interviews across up to 5 recent sessions (never show fake items)
-    try {
-      const recentSubset = sessionsCache.slice(0, 5);
+      const recentSubset = sessionsCache.slice(0, 8);
       const lists = await Promise.all(
         recentSubset.map(async (s) => {
           const r = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(s.id)}/interviews`);
@@ -2726,27 +2662,105 @@
       );
       const allPast = lists
         .flat()
-        .filter((it) => it.status === "completed" || it.overall_score !== null)
-        .sort((a, b) => new Date(b.started_at || 0) - new Date(a.started_at || 0))
-        .slice(0, 6);
+        .sort((a, b) => new Date(b.started_at || 0) - new Date(a.started_at || 0));
 
-      if (!allPast.length) {
-        homePastSection.style.display = "none";
-        homePastList.innerHTML = "";
-        return;
+      // Show Home (Past Interviews & Analysis) in sidebar only after user has mock interviews
+      btnSidebarHome.style.display = allPast.length > 0 ? "flex" : "none";
+      if (!renderFull) return;
+
+      const scored = allPast.filter((it) => it.overall_score !== null && it.overall_score !== undefined);
+      const avg = (key) => {
+        const vals = scored.map((it) => it[key]).filter((v) => v !== null && v !== undefined);
+        return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+      };
+
+      if (scored.length === 0) {
+        homeStatsGrid.innerHTML = "";
+        homeInsightGrid.style.display = "none";
+        homePastEmpty.style.display = "block";
+        homePastEmpty.textContent = "Complete a mock interview and answer at least one question to see your score analysis and improvement areas.";
+      } else {
+        homePastEmpty.style.display = "none";
+        const avgs = {
+          overall: avg("overall_score"),
+          correctness: avg("correctness_score"),
+          confidence: avg("confidence_score"),
+          communication: avg("communication_score"),
+          integrity: avg("integrity_score"),
+        };
+        homeStatsGrid.innerHTML = `
+          <div class="iv-stat-box"><div class="label">Scored Mocks</div><div class="val">${scored.length}</div></div>
+          <div class="iv-stat-box"><div class="label">Avg Overall</div><div class="val mid">${avgs.overall ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Correctness</div><div class="val">${avgs.correctness ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Confidence</div><div class="val">${avgs.confidence ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Communication</div><div class="val">${avgs.communication ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Integrity</div><div class="val">${avgs.integrity ?? 100}%</div></div>
+        `;
+
+        // Identify lagging dimensions from real average scores
+        const dimPairs = [
+          ["Technical / Answer Correctness", avgs.correctness, "Give clearer architecture details, edge cases, and concrete impact metrics."],
+          ["Speaking Confidence", avgs.confidence, "Maintain a steady pace (110–165 WPM) and reduce hesitation pauses."],
+          ["Communication Clarity", avgs.communication, "Trim filler words ('um', 'like', 'basically') and structure answers cleanly."],
+          ["Focus & Integrity", avgs.integrity, "Stay centered in good lighting and avoid switching tabs during practice."],
+        ].filter((d) => d[1] !== null && d[1] !== undefined);
+        dimPairs.sort((a, b) => a[1] - b[1]);
+
+        homeLaggingList.innerHTML = dimPairs
+          .slice(0, 2)
+          .map((d) => `<li><strong>${escapeHtml(d[0])} (${d[1]}% avg):</strong> ${escapeHtml(d[2])}</li>`)
+          .join("");
+
+        // Pull real "what was missing" & summary feedback from up to 3 latest scored reports
+        const reports = await Promise.all(
+          scored.slice(0, 3).map(async (it) => {
+            try {
+              const rr = await authFetch(`${API_BASE}/interview/${encodeURIComponent(it.id)}/report`);
+              return rr.ok ? rr.json() : null;
+            } catch (_) {
+              return null;
+            }
+          })
+        );
+        const improveItems = [];
+        reports.filter(Boolean).forEach((rep) => {
+          (rep.turns || []).forEach((t) => {
+            if (!t.feedback_text) return;
+            const txt = String(t.feedback_text).trim();
+            if (txt.startsWith("{")) {
+              try {
+                const obj = JSON.parse(txt);
+                if (obj.what_was_missing) improveItems.push(obj.what_was_missing);
+                return;
+              } catch (_) {}
+            }
+            improveItems.push(txt);
+          });
+        });
+        const uniqueImprove = [...new Set(improveItems.map((s) => s.trim()).filter(Boolean))].slice(0, 4);
+        homeImproveList.innerHTML = uniqueImprove.length
+          ? uniqueImprove.map((item) => `<li>${escapeHtml(item)}</li>`).join("")
+          : `<li>${escapeHtml(dimPairs[0]?.[2] || "Review your per-question scorecards below for targeted coaching notes.")}</li>`;
+        homeInsightGrid.style.display = "grid";
       }
 
       homePastList.innerHTML = "";
       allPast.forEach((it) => {
-        const dims = [
-          ["Correctness", it.correctness_score],
-          ["Confidence", it.confidence_score],
-          ["Communication", it.communication_score],
-          ["Integrity", it.integrity_score],
-        ].filter((pair) => pair[1] !== null && pair[1] !== undefined);
-        dims.sort((a, b) => a[1] - b[1]);
-        const weakText = dims.length ? `Weakest: ${dims[0][0]} (${dims[0][1]}%)` : "No answers scored";
-        const scoreText = it.overall_score !== null && it.overall_score !== undefined ? `${it.overall_score}%` : "No score";
+        const isScored = it.overall_score !== null && it.overall_score !== undefined;
+        let subMeta = "";
+        if (isScored) {
+          const dims = [
+            ["Correctness", it.correctness_score],
+            ["Confidence", it.confidence_score],
+            ["Communication", it.communication_score],
+            ["Integrity", it.integrity_score],
+          ].filter((pair) => pair[1] !== null && pair[1] !== undefined);
+          dims.sort((a, b) => a[1] - b[1]);
+          subMeta = dims.length ? ` • Lagging: ${dims[0][0]} (${dims[0][1]}%)` : "";
+        } else {
+          subMeta = " • Ended early (no answers)";
+        }
+        const scoreText = isScored ? `${it.overall_score}%` : "No score";
         const dateStr = it.started_at ? new Date(it.started_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
 
         const row = document.createElement("div");
@@ -2754,32 +2768,37 @@
         row.innerHTML = `
           <div>
             <div style="font-size:13.5px; font-weight:600; color:var(--text-primary);">${escapeHtml(it.sessionTitle || it.interview_type.toUpperCase())}</div>
-            <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">${escapeHtml(dateStr)} • ${escapeHtml(it.interview_type.toUpperCase())} • ${escapeHtml(weakText)}</div>
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">${escapeHtml(dateStr)} • ${escapeHtml(it.interview_type.toUpperCase())}${escapeHtml(subMeta)}</div>
           </div>
-          <span class="home-status-pill ${it.overall_score >= 70 ? "ok" : ""}">${escapeHtml(scoreText)}</span>
+          <span class="home-status-pill ${it.overall_score >= 70 ? "ok" : isScored ? "warn" : ""}">${escapeHtml(scoreText)}</span>
         `;
         row.addEventListener("click", () => window.openSavedReportById?.(it.id));
         homePastList.appendChild(row);
       });
-      homePastSection.style.display = "flex";
-    } catch (_) {
-      homePastSection.style.display = "none";
-    }
+    } catch (_) {}
   }
 
-  async function enterApp() {
+  async function enterApp(fromAuthSubmit = false) {
     userAvatar.textContent = userEmail ? userEmail[0].toUpperCase() : "U";
     userEmailLabel.textContent = userEmail || "Account";
     await loadSidebarSessions();
+    refreshPastInterviewsView(false);
+
+    if (fromAuthSubmit) {
+      clearChatUI();
+      showView("setup");
+      return;
+    }
 
     const savedThread = localStorage.getItem(ACTIVE_THREAD_KEY);
+    const savedTitle = localStorage.getItem(ACTIVE_TITLE_KEY);
     if (savedThread && sessionsCache.some((s) => s.id === savedThread)) {
-      threadId = savedThread;
+      openSessionById(savedThread, savedTitle || "AI Prep Coach");
     } else if (sessionsCache.length > 0) {
-      threadId = sessionsCache[0].id;
+      openSessionById(sessionsCache[0].id, sessionsCache[0].title);
+    } else {
+      showView("setup");
     }
-    renderSidebarRecents();
-    showView("home");
   }
 
   function forceLogin(msg) {
@@ -2922,7 +2941,6 @@
 
       clearChatUI();
       threadId = data.thread_id;
-      activeCanContinue = true;
       topTitle.textContent = title;
       topActions.style.display = "flex";
       topDeleteResumeBtn.style.display = "inline-block";
@@ -2977,7 +2995,6 @@
       const res = await authFetch(`${API_BASE}/session/${encodeURIComponent(threadId)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await readError(res, "Couldn't delete resume."));
       topDeleteResumeBtn.style.display = "none";
-      activeCanContinue = false;
       inputEl.disabled = true;
       sendBtn.disabled = true;
       addMessage("ai", "Resume data deleted. This chat is now read-only.", { isSystem: true });
@@ -2997,7 +3014,8 @@
       localStorage.removeItem(ACTIVE_TITLE_KEY);
       clearChatUI();
       await loadSidebarSessions();
-      showView("home");
+      refreshPastInterviewsView(false);
+      showView("setup");
     } catch (err) {
       alert(err.message);
     }
@@ -3116,7 +3134,7 @@
     card.id = "chat-empty-state";
     card.innerHTML = `
       <h2>${escapeHtml(heading)}</h2>
-      <p>Choose a topic chip below or click a starter prompt to begin your coaching session.</p>
+      <p>Click a starter prompt below or type any question to begin.</p>
       <div class="empty-prompts-grid">
         <button type="button" class="empty-prompt-btn" data-prompt="Give me a medium DSA question on arrays and hashing">Practice a medium Arrays &amp; Hashing problem</button>
         <button type="button" class="empty-prompt-btn" data-prompt="Give me a behavioral HR question on teamwork or ownership">Practice a STAR behavioral question</button>
@@ -3297,7 +3315,8 @@
   function inlineFormat(text) {
     return text
       .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*\n]+?)\*/g, "<em>$1</em>");
   }
 
   // App init
@@ -3332,6 +3351,7 @@
     getThreadId: () => threadId,
     showView,
     escapeHtml,
+    refreshPastInterviews: () => refreshPastInterviewsView(false),
   };
 </script>
 <script>

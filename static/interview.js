@@ -115,27 +115,37 @@ function updateIntegrityBadge(score) {
   badge.classList.toggle("warn", score < 85);
 }
 
+function toggleTranscriptDrawer(open) {
+  const drawer = el("iv-transcript-drawer");
+  const backdrop = el("iv-transcript-backdrop");
+  if (!drawer) return;
+  const next = typeof open === "boolean" ? open : !drawer.classList.contains("open");
+  drawer.classList.toggle("open", next);
+  drawer.setAttribute("aria-hidden", next ? "false" : "true");
+  if (backdrop) backdrop.classList.toggle("open", next);
+}
+
 function setSpeakBtnMode(mode) {
   const btn = el("iv-record-btn");
   if (!btn) return;
   btn.classList.remove("recording", "interrupt");
   if (mode === "preparing") {
     btn.disabled = true;
-    btn.innerHTML = `Starting...<span class="iv-record-btn-sub">Connecting camera &amp; interviewer</span>`;
+    btn.innerHTML = `Starting...`;
   } else if (mode === "speaking") {
     btn.disabled = false;
-    btn.innerHTML = `Speaking<span class="iv-record-btn-sub">Tap to interrupt &amp; answer</span>`;
+    btn.innerHTML = `Interrupt and answer`;
     btn.classList.add("interrupt");
   } else if (mode === "recording") {
     btn.disabled = false;
-    btn.innerHTML = `Listening<span class="iv-record-btn-sub">Tap to stop &amp; submit</span>`;
+    btn.innerHTML = `Listening <span style="font-weight:500; opacity:0.85;">(tap to submit)</span>`;
     btn.classList.add("recording");
   } else if (mode === "analyzing") {
     btn.disabled = true;
-    btn.innerHTML = `Thinking<span class="iv-record-btn-sub">Analyzing your answer...</span>`;
+    btn.innerHTML = `Thinking`;
   } else {
     btn.disabled = false;
-    btn.innerHTML = `Start answering<span class="iv-record-btn-sub">Tap to speak your answer</span>`;
+    btn.innerHTML = `Start answering`;
   }
 }
 
@@ -175,7 +185,7 @@ async function speakText(text, epoch = interviewEpoch, inlineAudioB64 = null) {
 
   isAvatarSpeaking = true;
   setSpeakBtnMode("speaking");
-  setInterviewerStatus("Speaking — tap button to interrupt", "speaking");
+  setInterviewerStatus("Speaking", "speaking");
   const { authFetch, getApiBase } = bridge();
 
   try {
@@ -519,6 +529,8 @@ function appendTranscriptItem(kind, speaker, text, meta = "") {
   transcriptTurns += 1;
   const countEl = el("iv-transcript-count");
   if (countEl) countEl.textContent = `${transcriptTurns} ${transcriptTurns === 1 ? "entry" : "entries"}`;
+  const toggleBtn = el("iv-transcript-toggle-btn");
+  if (toggleBtn) toggleBtn.textContent = `Transcript (${transcriptTurns})`;
 
   const row = document.createElement("div");
   row.className = `iv-tr-item ${kind}`;
@@ -740,6 +752,9 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
   setRoomFocusMode(false);
   const hdr = el("iv-room-header");
   if (hdr) hdr.style.display = "none";
+  if (el("iv-question-strip")) el("iv-question-strip").style.display = "none";
+  if (el("iv-controls-bar")) el("iv-controls-bar").style.display = "none";
+  toggleTranscriptDrawer(false);
   el("iv-proctor-warning").style.display = "none";
   el("iv-error-banner").style.display = "none";
   el("iv-room-stage").style.display = "none";
@@ -820,6 +835,7 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
           <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
+          <button class="btn-action-small" id="iv-open-home-btn">Past Analysis</button>
           <button class="btn-action-small primary" id="iv-try-again-btn">Practice Again</button>
           <button class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
         </div>
@@ -853,6 +869,10 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
     });
   }
 
+  el("iv-open-home-btn")?.addEventListener("click", () => {
+    bridge().showView("home");
+  });
+  bridge().refreshPastInterviews?.();
   el("iv-back-chat-btn")?.addEventListener("click", () => {
     bridge().showView("chat");
   });
@@ -960,6 +980,7 @@ async function startBriefingPreview() {
 }
 
 async function cleanupMedia() {
+  toggleTranscriptDrawer(false);
   await stopBriefingPreview();
   stopRoomTimer();
   setRoomFocusMode(false);
@@ -1020,6 +1041,8 @@ export async function openMockInterviewBriefing(
   el("iv-briefing-panel").style.display = "flex";
   el("iv-room-header").style.display = "none";
   el("iv-room-stage").style.display = "none";
+  if (el("iv-question-strip")) el("iv-question-strip").style.display = "none";
+  if (el("iv-controls-bar")) el("iv-controls-bar").style.display = "none";
   el("iv-report-panel").style.display = "none";
   el("iv-proctor-warning").style.display = "none";
   el("iv-error-banner").style.display = "none";
@@ -1064,12 +1087,16 @@ export async function startMockInterview(
   el("iv-briefing-panel").style.display = "none";
   const hdr = el("iv-room-header");
   if (hdr) hdr.style.display = "flex";
-  el("iv-room-stage").style.display = "grid";
+  el("iv-room-stage").style.display = "";
+  if (el("iv-question-strip")) el("iv-question-strip").style.display = "flex";
+  if (el("iv-controls-bar")) el("iv-controls-bar").style.display = "flex";
   el("iv-report-panel").style.display = "none";
   el("iv-feedback-card").style.display = "none";
   el("iv-proctor-warning").style.display = "none";
+  toggleTranscriptDrawer(false);
   transcriptTurns = 0;
   if (el("iv-transcript-count")) el("iv-transcript-count").textContent = "0 entries";
+  if (el("iv-transcript-toggle-btn")) el("iv-transcript-toggle-btn").textContent = "Transcript (0)";
   if (el("iv-transcript-list")) {
     el("iv-transcript-list").innerHTML =
       `<div style="color:var(--text-muted); font-size:12.5px;">Your answers and interviewer replies will appear here live.</div>`;
@@ -1324,6 +1351,9 @@ function bindInterviewControls() {
     if (currentQuestionText) speakText(currentQuestionText);
   });
   el("iv-finish-btn")?.addEventListener("click", finishInterviewEarly);
+  el("iv-transcript-toggle-btn")?.addEventListener("click", () => toggleTranscriptDrawer());
+  el("iv-transcript-close-btn")?.addEventListener("click", () => toggleTranscriptDrawer(false));
+  el("iv-transcript-backdrop")?.addEventListener("click", () => toggleTranscriptDrawer(false));
   el("iv-text-send-btn")?.addEventListener("click", submitTextAnswer);
   el("iv-text-input")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
@@ -1333,7 +1363,8 @@ function bindInterviewControls() {
   });
   el("records-refresh-btn")?.addEventListener("click", loadAccountRecords);
   el("records-back-btn")?.addEventListener("click", () => {
-    bridge().showView("home");
+    const tid = bridge().getThreadId();
+    bridge().showView(tid ? "chat" : "setup");
   });
   el("records-player-close")?.addEventListener("click", closeRecordsPlayer);
 }

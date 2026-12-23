@@ -44,7 +44,14 @@ export class InterviewerAvatar3D {
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
+    this.renderer.domElement.style.display = "block";
+    this.renderer.domElement.style.width = "100%";
+    this.renderer.domElement.style.height = "100%";
     this.container.appendChild(this.renderer.domElement);
+    if (typeof ResizeObserver !== "undefined") {
+      this._ro = new ResizeObserver(() => this.resize());
+      this._ro.observe(this.container);
+    }
 
     // Warm three-point studio lighting
     const hemi = new THREE.HemisphereLight(0xf8fafc, 0x27272a, 1.0);
@@ -369,12 +376,12 @@ export class InterviewerAvatar3D {
   }
 
   resize() {
-    const w = Math.max(this.container.clientWidth, 280);
-    const h = Math.max(this.container.clientHeight, 240);
+    const w = Math.max(this.container.clientWidth, 160);
+    const h = Math.max(this.container.clientHeight, 160);
     if (this.renderer && this.camera) {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(w, h);
+      this.renderer.setSize(w, h, false);
     }
     if (this.fallbackCanvas) {
       this.fallbackCanvas.width = w;
@@ -471,6 +478,10 @@ export class InterviewerAvatar3D {
     this.destroyed = true;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener("resize", this._onResize);
+    if (this._ro) {
+      this._ro.disconnect();
+      this._ro = null;
+    }
     if (this.renderer) this.renderer.dispose();
     this.container.innerHTML = "";
   }
