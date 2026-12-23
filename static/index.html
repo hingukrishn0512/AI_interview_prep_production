@@ -207,7 +207,7 @@
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
-    opacity: 0;
+    opacity: 0.72;
     transition: opacity 0.15s;
   }
   .recent-item:hover .recent-item-actions,
@@ -551,7 +551,12 @@
     gap: 6px;
     cursor: default;
     min-width: 0;
+    padding: 4px 8px;
+    border-radius: 7px;
+    transition: background 0.15s;
   }
+  .current-session-title-wrap.clickable { cursor: pointer; }
+  .current-session-title-wrap.clickable:hover { background: var(--bg-surface); }
   .current-session-title {
     font-size: 14.5px;
     font-weight: 600;
@@ -2495,6 +2500,15 @@
       </div>
 
       <div class="auth-field">
+        <label for="acct-name-input">Display name</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input id="acct-name-input" type="text" maxlength="60" placeholder="Enter your name" style="flex:1; min-width:0;">
+          <button type="button" class="btn-action-small primary" id="acct-name-save-btn">Save</button>
+        </div>
+        <div id="acct-name-status" style="font-size:12px; color:var(--success); display:none; margin-top:4px;">Display name updated.</div>
+      </div>
+
+      <div class="auth-field">
         <label>Upload photo from gallery</label>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <label class="btn-action-small" style="cursor:pointer;">
@@ -2612,6 +2626,9 @@
   const acctAvatarPreview = document.getElementById("acct-avatar-preview");
   const acctProfileName = document.getElementById("acct-profile-name");
   const acctProfileEmail = document.getElementById("acct-profile-email");
+  const acctNameInput = document.getElementById("acct-name-input");
+  const acctNameSaveBtn = document.getElementById("acct-name-save-btn");
+  const acctNameStatus = document.getElementById("acct-name-status");
   const avatarFileInput = document.getElementById("avatar-file-input");
   const avatarResetBtn = document.getElementById("avatar-reset-btn");
   const avatarPresetsGrid = document.getElementById("avatar-presets-grid");
@@ -2793,6 +2810,11 @@
     toggleDeleteMenu();
   });
 
+  topSessionWrap.addEventListener("click", () => {
+    if (!threadId || viewChat.style.display !== "flex") return;
+    openRenameModal(threadId, topTitle.textContent);
+  });
+
   // Auth toggle
   tabLogin.addEventListener("click", () => setAuthMode("login"));
   tabRegister.addEventListener("click", () => setAuthMode("register"));
@@ -2850,6 +2872,10 @@
   function openAccountModal(tab = "profile") {
     switchAccountTab(tab);
     renderAvatarUI();
+    if (acctNameInput) {
+      acctNameInput.value = userDisplayName || (userEmail ? userEmail.split("@")[0] : "");
+    }
+    if (acctNameStatus) acctNameStatus.style.display = "none";
     const prefs = loadUserPrefs();
     prefDefaultMode.value = prefs.mode || "chat";
     prefDefaultFocus.value = prefs.focus || "mixed";
@@ -2858,6 +2884,23 @@
     accountModalBackdrop.classList.add("open");
     accountModalBackdrop.setAttribute("aria-hidden", "false");
   }
+
+  function saveDisplayName() {
+    const next = (acctNameInput?.value || "").trim();
+    if (!next) return;
+    userDisplayName = next;
+    if (userEmail) localStorage.setItem(`coach_name_${userEmail}`, next);
+    renderAvatarUI();
+    if (acctNameStatus) acctNameStatus.style.display = "block";
+  }
+
+  acctNameSaveBtn?.addEventListener("click", saveDisplayName);
+  acctNameInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveDisplayName();
+    }
+  });
 
   function closeAccountModal() {
     accountModalBackdrop.classList.remove("open");
@@ -3007,6 +3050,9 @@
       topTitle.textContent = "Account Records";
       topActions.style.display = "none";
     }
+    const canRenameTitle = view === "chat" && Boolean(threadId);
+    topSessionWrap.classList.toggle("clickable", canRenameTitle);
+    topSessionWrap.title = canRenameTitle ? "Click to rename chat" : "";
   }
 
   async function ensureAuthConfig() {
@@ -3163,7 +3209,8 @@
       const me = await meRes.json();
 
       userEmail = (me.email || email).toLowerCase();
-      userDisplayName = (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
+      const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
+      userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
       authPassword.value = "";
       authName.value = "";
       await enterApp(true);
@@ -4049,7 +4096,8 @@
       if (res.ok) {
         const me = await res.json();
         userEmail = (me.email || "").toLowerCase();
-        userDisplayName = (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
+        const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
+        userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
         await enterApp();
       } else {
         forceLogin();
