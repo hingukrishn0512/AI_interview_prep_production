@@ -177,15 +177,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 12px;
+    gap: 6px;
+    padding: 7px 8px 7px 11px;
     border-radius: 8px;
     font-size: 13px;
     color: var(--text-secondary);
     cursor: pointer;
     text-decoration: none;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     transition: background 0.15s, color 0.15s;
   }
   .recent-item:hover {
@@ -198,10 +196,75 @@
     font-weight: 500;
   }
   .recent-item-title {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .recent-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .recent-item:hover .recent-item-actions,
+  .recent-item:focus-within .recent-item-actions,
+  .recent-item.active .recent-item-actions {
+    opacity: 1;
+  }
+  .recent-icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s;
+  }
+  .recent-icon-btn:hover {
+    background: var(--bg-input);
+    color: var(--text-primary);
+  }
+  .recent-icon-btn.danger:hover {
+    color: var(--danger);
+  }
+  @media (hover: none) {
+    .recent-item-actions { opacity: 1; }
+  }
+
+  /* Lightweight Rename Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 12, 20, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 90;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: var(--shadow-card);
+  }
+  .modal-card h3 { font-size: 18px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
   .sidebar-footer {
     padding: 12px;
@@ -510,34 +573,44 @@
     transition: background-color 5000s ease-in-out 0s;
   }
 
-  /* --- Setup View (Start Practice Session) --- */
+  /* --- Setup View (Compact Horizontal Practice Session Form) --- */
   #view-setup {
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 24px 20px;
+    padding: 18px 20px;
+    overflow-y: auto;
   }
   .setup-container {
     width: 100%;
-    max-width: 500px;
+    max-width: 760px;
+    margin: auto;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 30px 28px;
+    padding: 22px 24px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 13px;
     box-shadow: var(--shadow-card);
   }
-  .setup-head h2 { font-size: 22px; font-weight: 600; margin-bottom: 4px; color: var(--text-primary); }
-  .setup-head p { font-size: 13.5px; color: var(--text-secondary); line-height: 1.55; }
+  .setup-head h2 { font-size: 21px; font-weight: 600; margin-bottom: 3px; color: var(--text-primary); }
+  .setup-head p { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+  .setup-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 680px) {
+    .setup-grid-2, .mode-selector-grid { grid-template-columns: 1fr; }
+    .setup-container { margin: 0 auto; padding: 18px 16px; }
+  }
 
   .file-drop-box {
     position: relative;
     background: var(--bg-input);
     border: 1px dashed var(--border-strong);
     border-radius: 10px;
-    padding: 14px;
+    padding: 10px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1836,7 +1909,8 @@
         </div>
       </div>
       <div class="session-actions-top" id="top-actions" style="display:none;">
-        <button class="btn-action-small" id="top-mock-interview-btn" title="Start 3D Voice Mock Interview">Mock Interview</button>
+        <button class="btn-action-small primary" id="top-mock-interview-btn" title="Start 3D Voice Mock Interview">Mock Interview</button>
+        <button class="btn-action-small" id="top-rename-chat-btn" title="Rename this chat">Rename</button>
         <button class="btn-action-small" id="top-delete-resume-btn" title="Delete stored resume">Delete resume</button>
         <button class="btn-action-small" id="top-delete-chat-btn" title="Delete this session">Delete chat</button>
       </div>
@@ -1925,20 +1999,22 @@
       <div class="setup-container">
         <div class="setup-head">
           <h2>Start a practice session</h2>
-          <p>Tell me who you’re preparing for and upload your resume. Every problem, behavioral prompt, and briefing will be calibrated to you.</p>
+          <p>Set your target role and resume so every question and mock interview fits you.</p>
         </div>
 
-        <div class="auth-field">
-          <label for="company">Target Company</label>
-          <div class="auth-input-wrapper">
-            <input id="company" type="text" placeholder="e.g. Google, Amazon, Meta" autocomplete="off">
+        <div class="setup-grid-2">
+          <div class="auth-field">
+            <label for="company">Target Company</label>
+            <div class="auth-input-wrapper">
+              <input id="company" type="text" placeholder="e.g. Google, Amazon, Meta" autocomplete="off">
+            </div>
           </div>
-        </div>
 
-        <div class="auth-field">
-          <label for="role">Target Role</label>
-          <div class="auth-input-wrapper">
-            <input id="role" type="text" placeholder="e.g. Software Engineer, Machine Learning Engineer" autocomplete="off">
+          <div class="auth-field">
+            <label for="role">Target Role</label>
+            <div class="auth-input-wrapper">
+              <input id="role" type="text" placeholder="e.g. Software Engineer, AI Engineer" autocomplete="off">
+            </div>
           </div>
         </div>
 
@@ -1956,7 +2032,7 @@
           <div class="mode-selector-grid">
             <button type="button" class="mode-card-btn active" id="mode-chat-btn">
               <strong>Coach Chat</strong>
-              <span>DSA, Behavioral & Resume Q&A</span>
+              <span>DSA, Behavioral &amp; Resume Q&amp;A</span>
             </button>
             <button type="button" class="mode-card-btn" id="mode-interview-btn">
               <strong>3D Mock Interview</strong>
@@ -1965,8 +2041,8 @@
           </div>
         </div>
 
-        <div class="auth-field" id="setup-interview-type-wrap" style="display:none; gap:10px;">
-          <div>
+        <div class="setup-grid-2" id="setup-interview-type-wrap" style="display:none;">
+          <div class="auth-field">
             <label for="setup-interview-type">Interview Focus</label>
             <select id="setup-interview-type" class="iv-select">
               <option value="mixed">Mixed (Technical + Behavioral)</option>
@@ -1974,7 +2050,7 @@
               <option value="behavioral">Behavioral (STAR)</option>
             </select>
           </div>
-          <div>
+          <div class="auth-field">
             <label for="setup-interview-difficulty">Interview Level</label>
             <select id="setup-interview-difficulty" class="iv-select">
               <option value="easy">Beginner / Entry</option>
@@ -2201,6 +2277,22 @@
   </main>
 </div>
 
+<!-- Rename Chat Modal -->
+<div class="modal-backdrop" id="rename-modal-backdrop" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title">
+    <h3 id="rename-modal-title">Rename chat</h3>
+    <div class="auth-field">
+      <label for="rename-chat-input">Chat name</label>
+      <input id="rename-chat-input" type="text" maxlength="200" placeholder="Enter chat name">
+    </div>
+    <div class="error-text" id="rename-modal-error"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-action-small" id="rename-modal-cancel">Cancel</button>
+      <button type="button" class="btn-action-small primary" id="rename-modal-save">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // Set this to your new Render backend URL when hosting static/ on Vercel
   // (e.g. "https://your-new-service.onrender.com"). Localhost and Render-hosted
@@ -2246,8 +2338,16 @@
   const topTitle = document.getElementById("top-title");
   const topActions = document.getElementById("top-actions");
   const topMockInterviewBtn = document.getElementById("top-mock-interview-btn");
+  const topRenameChatBtn = document.getElementById("top-rename-chat-btn");
   const topDeleteResumeBtn = document.getElementById("top-delete-resume-btn");
   const topDeleteChatBtn = document.getElementById("top-delete-chat-btn");
+
+  const renameModalBackdrop = document.getElementById("rename-modal-backdrop");
+  const renameChatInput = document.getElementById("rename-chat-input");
+  const renameModalError = document.getElementById("rename-modal-error");
+  const renameModalCancel = document.getElementById("rename-modal-cancel");
+  const renameModalSave = document.getElementById("rename-modal-save");
+  let renameTargetId = null;
 
   const viewAuth = document.getElementById("view-auth");
   const viewHome = document.getElementById("view-home");
@@ -2396,13 +2496,32 @@
     setupMode = "interview";
     modeInterviewBtn.classList.add("active");
     modeChatBtn.classList.remove("active");
-    setupInterviewTypeWrap.style.display = "flex";
+    setupInterviewTypeWrap.style.display = "grid";
     startBtn.textContent = "Start 3D Mock Interview";
   });
 
   topMockInterviewBtn.addEventListener("click", () => {
     if (!threadId) return;
     window.openMockInterviewBriefing?.(threadId, "mixed", "medium");
+  });
+
+  topRenameChatBtn.addEventListener("click", () => {
+    if (!threadId) return;
+    openRenameModal(threadId, topTitle.textContent);
+  });
+
+  renameModalCancel.addEventListener("click", closeRenameModal);
+  renameModalSave.addEventListener("click", submitRenameChat);
+  renameModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === renameModalBackdrop) closeRenameModal();
+  });
+  renameChatInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitRenameChat();
+    } else if (e.key === "Escape") {
+      closeRenameModal();
+    }
   });
 
   // Chat input
@@ -2846,14 +2965,47 @@
     }
 
     sessionsCache.forEach((s) => {
-      const a = document.createElement("a");
+      const a = document.createElement("div");
       a.className = "recent-item" + (s.id === threadId ? " active" : "");
-      a.href = "#";
-      a.innerHTML = `<span class="recent-item-title">${escapeHtml(s.title)}</span>`;
+      a.setAttribute("role", "button");
+      a.tabIndex = 0;
+      a.innerHTML = `
+        <span class="recent-item-title">${escapeHtml(s.title)}</span>
+        <span class="recent-item-actions">
+          <button type="button" class="recent-icon-btn rename-btn" title="Rename chat" aria-label="Rename chat">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </button>
+          <button type="button" class="recent-icon-btn danger delete-btn" title="Delete chat" aria-label="Delete chat">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+          </button>
+        </span>
+      `;
       a.addEventListener("click", (e) => {
-        e.preventDefault();
+        if (e.target.closest(".recent-icon-btn")) return;
         if (window.innerWidth <= 768) sidebar.classList.remove("open");
         openSessionById(s.id, s.title);
+      });
+      a.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target === a) {
+          if (window.innerWidth <= 768) sidebar.classList.remove("open");
+          openSessionById(s.id, s.title);
+        }
+      });
+      a.querySelector(".rename-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openRenameModal(s.id, s.title);
+      });
+      a.querySelector(".delete-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        deleteSessionById(s.id, s.title);
       });
       sidebarRecents.appendChild(a);
     });
@@ -3003,22 +3155,90 @@
     }
   }
 
-  async function deleteCurrentChat() {
-    if (!threadId) return;
-    if (!confirm("Permanently delete this entire chat session?")) return;
+  function openRenameModal(sessionId, currentTitle) {
+    renameTargetId = sessionId;
+    renameChatInput.value = currentTitle || "";
+    renameModalError.style.display = "none";
+    renameModalSave.disabled = false;
+    renameModalSave.textContent = "Save";
+    renameModalBackdrop.classList.add("open");
+    renameModalBackdrop.setAttribute("aria-hidden", "false");
+    setTimeout(() => {
+      renameChatInput.focus();
+      renameChatInput.select();
+    }, 20);
+  }
+
+  function closeRenameModal() {
+    renameTargetId = null;
+    renameModalBackdrop.classList.remove("open");
+    renameModalBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  async function submitRenameChat() {
+    if (!renameTargetId) return;
+    const newTitle = renameChatInput.value.trim();
+    if (!newTitle) {
+      showError(renameModalError, "Please enter a chat name.");
+      return;
+    }
+    renameModalSave.disabled = true;
+    renameModalSave.textContent = "Saving...";
+    renameModalError.style.display = "none";
 
     try {
-      const res = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(threadId)}`, { method: "DELETE" });
+      const res = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(renameTargetId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: newTitle }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Couldn't rename chat."));
+      const updated = await res.json();
+      const target = sessionsCache.find((s) => s.id === renameTargetId);
+      if (target) target.title = updated.title;
+      if (threadId === renameTargetId) {
+        topTitle.textContent = updated.title;
+        localStorage.setItem(ACTIVE_TITLE_KEY, updated.title);
+      }
+      renderSidebarRecents();
+      closeRenameModal();
+    } catch (err) {
+      if (err instanceof AuthError) return;
+      showError(renameModalError, err.message);
+    } finally {
+      renameModalSave.disabled = false;
+      renameModalSave.textContent = "Save";
+    }
+  }
+
+  async function deleteSessionById(sessionId, title = "this chat") {
+    if (!sessionId) return;
+    if (!confirm(`Permanently delete "${title}"?`)) return;
+
+    try {
+      const res = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await readError(res, "Couldn't delete chat."));
-      localStorage.removeItem(ACTIVE_THREAD_KEY);
-      localStorage.removeItem(ACTIVE_TITLE_KEY);
-      clearChatUI();
+      const wasActive = threadId === sessionId;
+      if (localStorage.getItem(ACTIVE_THREAD_KEY) === sessionId) {
+        localStorage.removeItem(ACTIVE_THREAD_KEY);
+        localStorage.removeItem(ACTIVE_TITLE_KEY);
+      }
+      if (wasActive) {
+        clearChatUI();
+      }
       await loadSidebarSessions();
       refreshPastInterviewsView(false);
-      showView("setup");
+      if (wasActive) {
+        showView("setup");
+      }
     } catch (err) {
       alert(err.message);
     }
+  }
+
+  async function deleteCurrentChat() {
+    if (!threadId) return;
+    await deleteSessionById(threadId, topTitle.textContent || "this chat");
   }
 
   // Autofill Query Chips

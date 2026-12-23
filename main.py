@@ -149,6 +149,10 @@ class ChatResponse(BaseModel):
     classifier: str
 
 
+class RenameSessionRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+
+
 # --- helpers ---
 
 def drop_thread(thread_id: str):
@@ -526,6 +530,23 @@ async def end_session(
     require_ready()
     await asyncio.to_thread(drop_thread, thread_id)
     return {"status": "ok"}
+
+
+@app.patch("/sessions/{thread_id}")
+async def rename_session(
+    thread_id: str,
+    payload: RenameSessionRequest,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Renames an owned chat session."""
+    clean_title = payload.title.strip()
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Chat name cannot be empty.")
+    session_row = await get_owned_session(db, thread_id, user["sub"])
+    session_row.title = clean_title[:200]
+    await db.commit()
+    return {"id": str(session_row.id), "title": session_row.title}
 
 
 @app.delete("/sessions/{thread_id}")
