@@ -55,6 +55,7 @@ def _get_cached_projects(interview_id: str, resume_text: str) -> list[str]:
 class StartInterviewIn(BaseModel):
     session_id: str
     interview_type: str = Field(default="mixed", pattern="^(mixed|technical|behavioral)$")
+    difficulty: str = Field(default="medium", pattern="^(easy|medium|hard)$")
 
 
 class TtsIn(BaseModel):
@@ -134,6 +135,7 @@ def _serialize_report(interview: MockInterview) -> dict:
         "interview_id": str(interview.id),
         "session_id": str(interview.session_id),
         "interview_type": interview.interview_type,
+        "difficulty": interview.difficulty,
         "status": interview.status,
         "question_count": interview.question_count,
         "overall_score": interview.overall_score,
@@ -279,7 +281,13 @@ async def start_interview(
         projects, opening_q = await asyncio.gather(
             asyncio.to_thread(ie.extract_resume_projects, resume_text),
             asyncio.to_thread(
-                ie.generate_opening_question, company_name, role, resume_text, body.interview_type, avoid_questions
+                ie.generate_opening_question,
+                company_name,
+                role,
+                resume_text,
+                body.interview_type,
+                avoid_questions,
+                body.difficulty,
             ),
         )
     except Exception as e:
@@ -292,6 +300,7 @@ async def start_interview(
         session_id=sid,
         user_id=uid,
         interview_type=body.interview_type,
+        difficulty=body.difficulty,
         status="in_progress",
         question_count=1,
         integrity_score=100,
@@ -318,6 +327,7 @@ async def start_interview(
         "interview_id": str(interview.id),
         "session_id": str(sid),
         "interview_type": body.interview_type,
+        "difficulty": body.difficulty,
         "company_name": company_name,
         "role": role,
         "turn_index": 1,
@@ -350,6 +360,7 @@ async def submit_interview_answer(
     transcript_override: str = Form(""),
     duration_sec: float | None = Form(None),
     audio_stability: int | None = Form(None),
+    was_interrupted: bool = Form(False),
     user: dict = Depends(chat_per_minute),
     db: AsyncSession = Depends(get_db),
 ):
@@ -364,6 +375,7 @@ async def submit_interview_answer(
 
     company_name, role, resume_text = await _load_session_context(interview.session)
     interview_type = interview.interview_type
+    difficulty = interview.difficulty or "medium"
     active_turn_id = active_turn.id
     active_turn_index = active_turn.turn_index
     current_question = active_turn.question_text
@@ -427,6 +439,8 @@ async def submit_interview_answer(
             max_turns,
             projects,
             avoid_questions,
+            difficulty,
+            was_interrupted,
         )
     except Exception as e:
         logger.exception("Interview evaluation failed for %s: %s", interview_id, e)

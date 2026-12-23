@@ -963,6 +963,33 @@
     color: #fca5a5;
     font-size: 13px;
   }
+  .iv-briefing-card {
+    display: none;
+    max-width: 660px;
+    width: 100%;
+    margin: auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .iv-briefing-card h2 { font-size: 20px; font-weight: 700; }
+  .iv-briefing-desc { font-size: 13.5px; color: var(--text-secondary); line-height: 1.55; }
+  .iv-rules-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .iv-rules-box h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px; }
+  .iv-rules-box ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+  .iv-brief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .iv-checkbox-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+  .iv-brief-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .iv-record-btn.interrupt { background: #2563eb; color: #ffffff; }
+  .iv-handsfree-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
   .iv-mic-meter {
     height: 6px;
     border-radius: 999px;
@@ -1194,13 +1221,23 @@
           </div>
         </div>
 
-        <div class="auth-field" id="setup-interview-type-wrap" style="display:none;">
-          <label for="setup-interview-type">Interview Focus</label>
-          <select id="setup-interview-type" class="iv-select">
-            <option value="mixed">Mixed (Technical + Behavioral)</option>
-            <option value="technical">Technical & System Design</option>
-            <option value="behavioral">Behavioral (STAR)</option>
-          </select>
+        <div class="auth-field" id="setup-interview-type-wrap" style="display:none; gap:10px;">
+          <div>
+            <label for="setup-interview-type">Interview Focus</label>
+            <select id="setup-interview-type" class="iv-select">
+              <option value="mixed">Mixed (Technical + Behavioral)</option>
+              <option value="technical">Technical &amp; System Design</option>
+              <option value="behavioral">Behavioral (STAR)</option>
+            </select>
+          </div>
+          <div>
+            <label for="setup-interview-difficulty">Interview Level</label>
+            <select id="setup-interview-difficulty" class="iv-select">
+              <option value="easy">Beginner / Entry</option>
+              <option value="medium" selected>Intermediate / Mid</option>
+              <option value="hard">Senior / Hard</option>
+            </select>
+          </div>
         </div>
 
         <button class="btn-auth-submit" id="start-btn">Start session</button>
@@ -1232,9 +1269,58 @@
 
     <!-- View 4: Live 3D Proctored Mock Interview -->
     <section class="view-panel" id="view-interview">
+      <!-- Pre-Interview Briefing & Level Selection -->
+      <div class="iv-briefing-card" id="iv-briefing-panel">
+        <div>
+          <h2>Live 3D Proctored Mock Interview</h2>
+          <p class="iv-briefing-desc" style="margin-top:6px;">
+            Practice with a live 3D interviewer who walks through your introduction, field fundamentals, and resume projects in sequence — scoring answer accuracy, speaking confidence, pace, and proctored integrity.
+          </p>
+        </div>
+
+        <div class="iv-rules-box">
+          <h4>Rules &amp; Constraints</h4>
+          <ul>
+            <li><strong>Camera Required:</strong> Keep your camera on with your face centered and clearly visible. Only one person may appear on camera.</li>
+            <li><strong>Tab &amp; Focus Integrity:</strong> Stay on this tab/window during the session — switching tabs, losing focus, or pasting lowers your Integrity Score.</li>
+            <li><strong>Voice &amp; Interruptions:</strong> Speak clearly for 1–2+ seconds per turn. You can interrupt or ask a clarifying question anytime using <em>Interrupt &amp; Speak</em>.</li>
+          </ul>
+        </div>
+
+        <div class="iv-brief-grid">
+          <div class="auth-field">
+            <label for="iv-brief-type">Interview Focus</label>
+            <select id="iv-brief-type" class="iv-select">
+              <option value="mixed">Mixed (Tech + Behavioral)</option>
+              <option value="technical">Technical &amp; System Design</option>
+              <option value="behavioral">Behavioral (STAR)</option>
+            </select>
+          </div>
+          <div class="auth-field">
+            <label for="iv-brief-difficulty">Difficulty Level</label>
+            <select id="iv-brief-difficulty" class="iv-select">
+              <option value="easy">Beginner / Entry</option>
+              <option value="medium" selected>Intermediate / Mid</option>
+              <option value="hard">Senior / Hard</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="iv-checkbox-row">
+          <input type="checkbox" id="iv-brief-auto-interrupt">
+          <span>Enable hands-free voice interruption (recommended with headphones)</span>
+        </label>
+
+        <div class="iv-brief-actions">
+          <button type="button" class="btn-auth-submit" id="iv-begin-btn" style="flex:1;">Begin Interview (Enable Camera &amp; Mic)</button>
+          <button type="button" class="btn-action-small" id="iv-brief-cancel-btn">Back to Coach Chat</button>
+        </div>
+      </div>
+
       <div class="iv-room-header" id="iv-room-header">
         <div class="iv-pills">
-          <span class="iv-pill" id="iv-progress-pill">Q1 / 5</span>
+          <span class="iv-pill" id="iv-progress-pill">Q1 / 6</span>
+          <span class="iv-pill" id="iv-difficulty-pill">MEDIUM</span>
           <span class="iv-pill" id="iv-integrity-pill">Integrity: 100%</span>
           <span class="iv-proctor-status" id="iv-proctor-status">Initializing proctor...</span>
         </div>
@@ -1263,6 +1349,10 @@
           <div class="iv-mic-meter" title="Microphone level">
             <div id="iv-mic-fill"></div>
           </div>
+          <label class="iv-handsfree-row">
+            <span>Auto-interrupt on voice (headphones)</span>
+            <input type="checkbox" id="iv-live-auto-interrupt">
+          </label>
           <button type="button" class="iv-record-btn" id="iv-record-btn">Start Speaking</button>
           <div class="iv-text-row">
             <input id="iv-text-input" type="text" placeholder="Or ask a clarifying question / type answer...">
@@ -1331,6 +1421,7 @@
   const modeInterviewBtn = document.getElementById("mode-interview-btn");
   const setupInterviewTypeWrap = document.getElementById("setup-interview-type-wrap");
   const setupInterviewType = document.getElementById("setup-interview-type");
+  const setupInterviewDifficulty = document.getElementById("setup-interview-difficulty");
   let setupMode = "chat";
 
   const authHeading = document.getElementById("auth-heading");
@@ -1450,7 +1541,7 @@
 
   topMockInterviewBtn.addEventListener("click", () => {
     if (!threadId) return;
-    window.startMockInterview?.(threadId, "mixed");
+    window.openMockInterviewBriefing?.(threadId, "mixed", "medium");
   });
 
   // Chat input
@@ -1850,7 +1941,11 @@
       await loadSidebarSessions();
 
       if (setupMode === "interview") {
-        await window.startMockInterview?.(threadId, setupInterviewType.value || "mixed");
+        window.openMockInterviewBriefing?.(
+          threadId,
+          setupInterviewType.value || "mixed",
+          setupInterviewDifficulty.value || "medium"
+        );
       } else {
         showView("chat");
         inputEl.focus();

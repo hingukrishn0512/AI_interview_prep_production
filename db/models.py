@@ -58,6 +58,7 @@ class MockInterview(Base):
     session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     interview_type: Mapped[str] = mapped_column(String(50), default="mixed")
+    difficulty: Mapped[str] = mapped_column(String(20), default="medium")
     status: Mapped[str] = mapped_column(String(20), default="in_progress")
     question_count: Mapped[int] = mapped_column(Integer, default=0)
     overall_score: Mapped[int | None] = mapped_column(Integer, nullable=True)

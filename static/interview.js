@@ -4,9 +4,14 @@ import { ProctorMonitor } from "./proctor.js";
 const bridge = () => window.CoachBridge;
 
 let activeInterviewId = null;
+let pendingSessionId = null;
 let interviewEpoch = 0;
 let activeAbortCtrl = null;
 let isFinishing = false;
+let isAvatarSpeaking = false;
+let pendingInterrupted = false;
+let autoInterruptEnabled = false;
+let bargeInFrames = 0;
 let avatar = null;
 let proctor = null;
 let mediaStream = null;
@@ -67,7 +72,33 @@ function updateIntegrityBadge(score) {
   badge.classList.toggle("warn", score < 85);
 }
 
+function setSpeakBtnMode(mode) {
+  const btn = el("iv-record-btn");
+  if (!btn) return;
+  btn.classList.remove("recording", "interrupt");
+  if (mode === "preparing") {
+    btn.disabled = true;
+    btn.textContent = "Preparing...";
+  } else if (mode === "speaking") {
+    btn.disabled = false;
+    btn.textContent = "Interrupt & Speak";
+    btn.classList.add("interrupt");
+  } else if (mode === "recording") {
+    btn.disabled = false;
+    btn.textContent = "Stop & Submit Answer";
+    btn.classList.add("recording");
+  } else if (mode === "analyzing") {
+    btn.disabled = true;
+    btn.textContent = "Analyzing answer...";
+  } else {
+    btn.disabled = false;
+    btn.textContent = "Start Speaking";
+  }
+}
+
 function stopSpeaking() {
+  isAvatarSpeaking = false;
+  bargeInFrames = 0;
   if (currentSpeakCancel) {
     currentSpeakCancel();
     currentSpeakCancel = null;
@@ -92,7 +123,9 @@ async function speakText(text, epoch = interviewEpoch) {
   stopSpeaking();
   if (epoch !== interviewEpoch) return;
 
-  setInterviewerStatus("Interviewer speaking...", "speaking");
+  isAvatarSpeaking = true;
+  setSpeakBtnMode("speaking");
+  setInterviewerStatus("Interviewer speaking... (click Interrupt & Speak anytime)", "speaking");
   const { authFetch, getApiBase } = bridge();
 
   try {
@@ -126,6 +159,7 @@ async function speakText(text, epoch = interviewEpoch) {
     const src = audioCtx.createMediaElementSource(audio);
     const analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.45;
     src.connect(analyser);
     analyser.connect(audioCtx.destination);
 
@@ -134,9 +168,13 @@ async function speakText(text, epoch = interviewEpoch) {
     const pump = () => {
       if (!playing || epoch !== interviewEpoch) return;
       analyser.getByteFrequencyData(dataArr);
+      // Focus on human speech formant range (~170 Hz - 3 kHz -> bins 2..36) for crisp syllable lip-sync
       let sum = 0;
-      for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
-      const norm = Math.min(1, (sum / dataArr.length) / 68);
+      const startBin = 2;
+      const endBin = Math.min(36, dataArr.length);
+      for (let i = startBin; i < endBin; i++) sum += dataArr[i];
+      const avg = sum / (endBin - startBin);
+      const norm = avg < 10 ? 0 : Math.min(1, (avg - 10) / 85);
       avatar?.setVolume(norm);
       requestAnimationFrame(pump);
     };
@@ -155,22 +193,30 @@ async function speakText(text, epoch = interviewEpoch) {
       audio.play().then(() => pump()).catch(cleanupAudio);
     });
 
+    isAvatarSpeaking = false;
     avatar?.setVolume(0);
-    if (epoch === interviewEpoch) {
+    if (epoch === interviewEpoch && !isRecording) {
+      setSpeakBtnMode("idle");
       setInterviewerStatus("Your turn — speak or clarify", "idle");
     }
     return;
   } catch (err) {
-    if (epoch !== interviewEpoch || err?.name === "AbortError") return;
-    // Graceful fallback: browser speechSynthesis + gentle synthetic lip pulse
+    if (epoch !== interviewEpoch || err?.name === "AbortError") {
+      isAvatarSpeaking = false;
+      return;
+    }
+    // Graceful fallback: browser speechSynthesis + syllable-like lip cadence
     if ("speechSynthesis" in window) {
       await new Promise((resolve) => {
         const utt = new SpeechSynthesisUtterance(text);
         utt.rate = 1.0;
+        let phase = 0;
         let simTimer = setInterval(() => {
           if (epoch !== interviewEpoch) return;
-          avatar?.setVolume(0.25 + Math.random() * 0.55);
-        }, 90);
+          phase += 0.55;
+          const env = Math.max(0, 0.45 + 0.4 * Math.sin(phase) + (Math.random() - 0.5) * 0.25);
+          avatar?.setVolume(env);
+        }, 75);
         const done = () => {
           clearInterval(simTimer);
           currentSpeakCancel = null;
@@ -183,7 +229,9 @@ async function speakText(text, epoch = interviewEpoch) {
         window.speechSynthesis.speak(utt);
       });
     }
-    if (epoch === interviewEpoch) {
+    isAvatarSpeaking = false;
+    if (epoch === interviewEpoch && !isRecording) {
+      setSpeakBtnMode("idle");
       setInterviewerStatus("Your turn — speak or clarify", "idle");
     }
   }
@@ -221,6 +269,17 @@ function startMicMeter() {
     if (isRecording) {
       avatar?.setVolume(level);
       stabilitySamples.push(level);
+    } else if (autoInterruptEnabled && isAvatarSpeaking && !isFinishing && activeInterviewId) {
+      // Hands-free voice barge-in when user speaks clearly over the avatar
+      if (rms > 0.16) {
+        bargeInFrames += 1;
+        if (bargeInFrames >= 8) {
+          bargeInFrames = 0;
+          interruptAndRecord();
+        }
+      } else {
+        bargeInFrames = Math.max(0, bargeInFrames - 1);
+      }
     }
     micMeterRaf = requestAnimationFrame(tick);
   };
@@ -240,16 +299,28 @@ function computeAudioStability() {
   return Math.max(20, Math.min(100, score));
 }
 
+function interruptAndRecord() {
+  if (!activeInterviewId || !mediaStream || isRecording) return;
+  pendingInterrupted = true;
+  stopSpeaking();
+  startRecording(true);
+}
+
 function toggleRecording() {
   if (!activeInterviewId || !mediaStream) return;
   if (!isRecording) {
-    startRecording();
+    if (isAvatarSpeaking) {
+      interruptAndRecord();
+    } else {
+      pendingInterrupted = false;
+      startRecording(false);
+    }
   } else {
     stopAndSubmitRecording();
   }
 }
 
-function startRecording() {
+function startRecording(wasInterrupted = false) {
   stopSpeaking();
   showInterviewError("");
   recordedChunks = [];
@@ -272,9 +343,11 @@ function startRecording() {
   isRecording = true;
   recordStartMs = Date.now();
 
-  el("iv-record-btn").textContent = "Stop & Submit Answer";
-  el("iv-record-btn").classList.add("recording");
-  setInterviewerStatus("Listening to your answer...", "listening");
+  setSpeakBtnMode("recording");
+  setInterviewerStatus(
+    wasInterrupted ? "Interrupted — listening to you..." : "Listening to your answer...",
+    "listening"
+  );
 }
 
 async function stopAndSubmitRecording() {
@@ -283,9 +356,7 @@ async function stopAndSubmitRecording() {
   const durationSec = (Date.now() - recordStartMs) / 1000;
   const stability = computeAudioStability();
 
-  el("iv-record-btn").disabled = true;
-  el("iv-record-btn").textContent = "Analyzing answer...";
-  el("iv-record-btn").classList.remove("recording");
+  setSpeakBtnMode("analyzing");
   setInterviewerStatus("Analyzing speech & answer...", "thinking");
 
   const blob = await new Promise((resolve) => {
@@ -302,8 +373,8 @@ async function stopAndSubmitRecording() {
   });
 
   if (durationSec < 0.7 || blob.size < 400) {
-    el("iv-record-btn").disabled = false;
-    el("iv-record-btn").textContent = "Start Speaking";
+    pendingInterrupted = false;
+    setSpeakBtnMode("idle");
     setInterviewerStatus("Your turn — speak or clarify", "idle");
     showInterviewError("Recording was too short or empty. Please speak for at least 1-2 seconds and try again.");
     return;
@@ -314,6 +385,8 @@ async function stopAndSubmitRecording() {
   form.append("audio", blob, `answer.${ext}`);
   form.append("duration_sec", String(durationSec.toFixed(1)));
   if (stability !== null) form.append("audio_stability", String(stability));
+  form.append("was_interrupted", pendingInterrupted ? "true" : "false");
+  pendingInterrupted = false;
 
   await submitAnswerForm(form);
 }
@@ -323,14 +396,18 @@ async function submitTextAnswer() {
   const text = input?.value.trim();
   if (!text || !activeInterviewId) return;
 
+  const interrupted = isAvatarSpeaking || pendingInterrupted;
+  pendingInterrupted = false;
+  stopSpeaking();
   showInterviewError("");
   input.value = "";
-  el("iv-record-btn").disabled = true;
+  setSpeakBtnMode("analyzing");
   el("iv-text-send-btn").disabled = true;
   setInterviewerStatus("Thinking...", "thinking");
 
   const form = new FormData();
   form.append("transcript_override", text);
+  form.append("was_interrupted", interrupted ? "true" : "false");
   await submitAnswerForm(form);
 }
 
@@ -372,9 +449,9 @@ async function submitAnswerForm(form) {
     setInterviewerStatus("Your turn — speak or clarify", "idle");
   } finally {
     if (myEpoch === interviewEpoch) {
-      el("iv-record-btn").disabled = false;
-      el("iv-record-btn").textContent = "Start Speaking";
-      el("iv-record-btn").classList.remove("recording");
+      if (!isAvatarSpeaking && !isRecording) {
+        setSpeakBtnMode("idle");
+      }
       el("iv-text-send-btn").disabled = false;
     }
   }
@@ -513,7 +590,7 @@ async function finishAndShowReport(report) {
     <div class="iv-report-header">
       <div>
         <h2>Mock Interview Scorecard</h2>
-        <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} interview complete</p>
+        <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} interview complete</p>
       </div>
       <div style="display:flex; gap:8px;">
         <button class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
@@ -572,7 +649,41 @@ async function cleanupMedia() {
   mediaStream = null;
 }
 
-export async function startMockInterview(sessionId, interviewType = "mixed") {
+export async function openMockInterviewBriefing(
+  sessionId,
+  defaultType = "mixed",
+  defaultDifficulty = "medium"
+) {
+  const { showView } = bridge();
+  if (!sessionId) {
+    alert("Start or select a practice session first.");
+    return;
+  }
+
+  interviewEpoch += 1;
+  activeInterviewId = null;
+  isFinishing = false;
+  pendingSessionId = sessionId;
+  await cleanupMedia();
+
+  showView("interview");
+  el("iv-briefing-panel").style.display = "flex";
+  el("iv-room-header").style.display = "none";
+  el("iv-room-stage").style.display = "none";
+  el("iv-report-panel").style.display = "none";
+  el("iv-proctor-warning").style.display = "none";
+  el("iv-error-banner").style.display = "none";
+
+  if (el("iv-brief-type")) el("iv-brief-type").value = defaultType || "mixed";
+  if (el("iv-brief-difficulty")) el("iv-brief-difficulty").value = defaultDifficulty || "medium";
+  if (el("iv-brief-auto-interrupt")) el("iv-brief-auto-interrupt").checked = autoInterruptEnabled;
+}
+
+export async function startMockInterview(
+  sessionId,
+  interviewType = "mixed",
+  difficulty = "medium"
+) {
   const { authFetch, getApiBase, showView } = bridge();
   if (!sessionId) {
     alert("Start or select a practice session first.");
@@ -583,12 +694,14 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
   const myEpoch = interviewEpoch;
   activeInterviewId = null;
   isFinishing = false;
+  pendingInterrupted = false;
 
   await cleanupMedia();
   if (myEpoch !== interviewEpoch) return;
 
   activeAbortCtrl = new AbortController();
   showView("interview");
+  el("iv-briefing-panel").style.display = "none";
   const hdr = el("iv-room-header");
   if (hdr) hdr.style.display = "flex";
   el("iv-room-stage").style.display = "grid";
@@ -596,11 +709,12 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
   el("iv-feedback-card").style.display = "none";
   el("iv-proctor-warning").style.display = "none";
   showInterviewError("");
-  el("iv-record-btn").disabled = true;
-  el("iv-record-btn").textContent = "Preparing...";
+  setSpeakBtnMode("preparing");
   el("iv-text-send-btn").disabled = true;
   el("iv-finish-btn").disabled = false;
   el("iv-finish-btn").textContent = "End & Score Interview";
+  el("iv-difficulty-pill").textContent = difficulty.toUpperCase();
+  if (el("iv-live-auto-interrupt")) el("iv-live-auto-interrupt").checked = autoInterruptEnabled;
   updateCamTag("Initializing camera...", "ok");
   updateIntegrityBadge(100);
 
@@ -654,7 +768,11 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
     const res = await authFetch(`${getApiBase()}/interview/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId, interview_type: interviewType }),
+      body: JSON.stringify({
+        session_id: sessionId,
+        interview_type: interviewType,
+        difficulty,
+      }),
       signal: activeAbortCtrl.signal,
     });
     if (myEpoch !== interviewEpoch) return;
@@ -667,8 +785,6 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
 
     activeInterviewId = data.interview_id;
     el("iv-progress-pill").textContent = `Q${data.turn_index} / ${data.max_turns}`;
-    el("iv-record-btn").disabled = false;
-    el("iv-record-btn").textContent = "Start Speaking";
     el("iv-text-send-btn").disabled = false;
     await speakText(data.question_text, myEpoch);
   } catch (err) {
@@ -680,6 +796,19 @@ export async function startMockInterview(sessionId, interviewType = "mixed") {
 }
 
 function bindInterviewControls() {
+  el("iv-begin-btn")?.addEventListener("click", () => {
+    const sid = pendingSessionId || bridge().getThreadId();
+    const t = el("iv-brief-type")?.value || "mixed";
+    const d = el("iv-brief-difficulty")?.value || "medium";
+    autoInterruptEnabled = Boolean(el("iv-brief-auto-interrupt")?.checked);
+    startMockInterview(sid, t, d);
+  });
+  el("iv-brief-cancel-btn")?.addEventListener("click", () => {
+    bridge().showView("chat");
+  });
+  el("iv-live-auto-interrupt")?.addEventListener("change", (e) => {
+    autoInterruptEnabled = Boolean(e.target.checked);
+  });
   el("iv-record-btn")?.addEventListener("click", toggleRecording);
   el("iv-replay-btn")?.addEventListener("click", () => {
     if (currentQuestionText) speakText(currentQuestionText);
@@ -700,5 +829,6 @@ if (document.readyState === "loading") {
   bindInterviewControls();
 }
 
+window.openMockInterviewBriefing = openMockInterviewBriefing;
 window.startMockInterview = startMockInterview;
 window.cleanupMockInterview = cleanupMedia;
