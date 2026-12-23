@@ -11,6 +11,11 @@ let isFinishing = false;
 let isAvatarSpeaking = false;
 let pendingInterrupted = false;
 let autoInterruptEnabled = false;
+let recordVideoEnabled = false;
+let videoRecorder = null;
+let videoChunks = [];
+let videoRecordStartMs = 0;
+let activePlayerUrl = null;
 let bargeInFrames = 0;
 let avatar = null;
 let proctor = null;
@@ -115,7 +120,14 @@ function stopSpeaking() {
   avatar?.setVolume(0);
 }
 
-async function speakText(text, epoch = interviewEpoch) {
+function b64ToMp3Blob(b64) {
+  const raw = atob(b64);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return new Blob([bytes], { type: "audio/mpeg" });
+}
+
+async function speakText(text, epoch = interviewEpoch, inlineAudioB64 = null) {
   currentQuestionText = text;
   const qEl = el("iv-question-text");
   if (qEl) qEl.textContent = text;
@@ -129,17 +141,21 @@ async function speakText(text, epoch = interviewEpoch) {
   const { authFetch, getApiBase } = bridge();
 
   try {
-    const res = await authFetch(`${getApiBase()}/interview/tts`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-      signal: activeAbortCtrl?.signal,
-    });
-    if (epoch !== interviewEpoch) return;
-    if (!res.ok) throw new Error("TTS fallback");
-
-    const blob = await res.blob();
-    if (epoch !== interviewEpoch) return;
+    let blob = null;
+    if (inlineAudioB64) {
+      blob = b64ToMp3Blob(inlineAudioB64);
+    } else {
+      const res = await authFetch(`${getApiBase()}/interview/tts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+        signal: activeAbortCtrl?.signal,
+      });
+      if (epoch !== interviewEpoch) return;
+      if (!res.ok) throw new Error("TTS fallback");
+      blob = await res.blob();
+    }
+    if (epoch !== interviewEpoch || !blob) return;
 
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
@@ -438,10 +454,10 @@ async function submitAnswerForm(form) {
     renderTurnFeedback(data);
 
     el("iv-progress-pill").textContent = `Q${data.next_turn_index} / ${data.max_turns}`;
-    await speakText(data.spoken_reply, myEpoch);
+    await speakText(data.spoken_reply, myEpoch, data.audio_b64 || null);
 
     if (myEpoch === interviewEpoch && data.should_end && data.report) {
-      await finishAndShowReport(data.report);
+      await finishAndShowReport(data.report, activeInterviewId);
     }
   } catch (err) {
     if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
@@ -483,6 +499,65 @@ function renderTurnFeedback(data) {
   `;
 }
 
+function startFullVideoRecording() {
+  videoChunks = [];
+  if (!recordVideoEnabled || !mediaStream) return;
+  const candidates = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+  const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  try {
+    const opts = { videoBitsPerSecond: 350000, audioBitsPerSecond: 64000 };
+    if (mimeType) opts.mimeType = mimeType;
+    videoRecorder = new MediaRecorder(mediaStream, opts);
+    videoRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) videoChunks.push(e.data);
+    };
+    videoRecorder.start(1000);
+    videoRecordStartMs = Date.now();
+    const recPill = el("iv-rec-pill");
+    if (recPill) recPill.style.display = "inline-block";
+  } catch (err) {
+    console.warn("Full video recording unavailable:", err);
+    videoRecorder = null;
+  }
+}
+
+async function stopAndCollectVideoRecording() {
+  if (!videoRecorder) return null;
+  const rec = videoRecorder;
+  videoRecorder = null;
+  const dur = (Date.now() - videoRecordStartMs) / 1000;
+  const blob = await new Promise((resolve) => {
+    const finish = () => {
+      const mType = rec.mimeType || "video/webm";
+      resolve(videoChunks.length ? new Blob(videoChunks, { type: mType }) : null);
+    };
+    rec.onstop = finish;
+    if (rec.state === "inactive") finish();
+    else rec.stop();
+  });
+  videoChunks = [];
+  if (!blob || blob.size < 512) return null;
+  return { blob, durationSec: dur };
+}
+
+async function uploadVideoRecording(interviewId, recData) {
+  if (!interviewId || !recData?.blob) return null;
+  const { authFetch, getApiBase } = bridge();
+  const ext = recData.blob.type.includes("mp4") ? "mp4" : "webm";
+  const form = new FormData();
+  form.append("video", recData.blob, `interview.${ext}`);
+  form.append("duration_sec", String(recData.durationSec.toFixed(1)));
+  const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(interviewId)}/recording`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || `Upload failed (${res.status})`);
+  }
+  return res.json();
+}
+
 async function finishInterviewEarly() {
   if (isFinishing) return;
   isFinishing = true;
@@ -514,6 +589,7 @@ async function finishInterviewEarly() {
 
   // If user clicked End immediately before /interview/start even created an ID, exit cleanly to Coach Chat
   if (!iid) {
+    await stopAndCollectVideoRecording();
     await cleanupMedia();
     isFinishing = false;
     if (finishBtn) {
@@ -524,19 +600,21 @@ async function finishInterviewEarly() {
     return;
   }
 
+  const recPromise = stopAndCollectVideoRecording();
   showInterviewError("");
   setInterviewerStatus("Generating final scorecard...", "thinking");
   const { authFetch, getApiBase } = bridge();
   try {
-    const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(iid)}/finish`, {
-      method: "POST",
-    });
+    const [res, recData] = await Promise.all([
+      authFetch(`${getApiBase()}/interview/${encodeURIComponent(iid)}/finish`, { method: "POST" }),
+      recPromise,
+    ]);
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(errBody.detail || `Failed (${res.status})`);
     }
     const report = await res.json();
-    await finishAndShowReport(report);
+    await finishAndShowReport(report, iid, recData);
   } catch (err) {
     showInterviewError("Could not finish interview: " + err.message);
   } finally {
@@ -548,9 +626,10 @@ async function finishInterviewEarly() {
   }
 }
 
-async function finishAndShowReport(report) {
+async function finishAndShowReport(report, completedInterviewId = null, preCollectedRec = null) {
   interviewEpoch += 1;
   activeInterviewId = null;
+  const recData = preCollectedRec || (await stopAndCollectVideoRecording());
   await cleanupMedia();
   const hdr = el("iv-room-header");
   if (hdr) hdr.style.display = "none";
@@ -592,7 +671,9 @@ async function finishAndShowReport(report) {
         <h2>Mock Interview Scorecard</h2>
         <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} interview complete</p>
       </div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
+        <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
         <button class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
       </div>
     </div>
@@ -620,12 +701,39 @@ async function finishAndShowReport(report) {
   el("iv-back-chat-btn")?.addEventListener("click", () => {
     bridge().showView("chat");
   });
+  el("iv-open-records-btn")?.addEventListener("click", () => {
+    openRecordsView();
+  });
+
+  if (recData && (completedInterviewId || report.interview_id)) {
+    const saveEl = el("iv-rec-save-status");
+    const recBtn = el("iv-open-records-btn");
+    if (saveEl) saveEl.textContent = "Saving recording to account Records...";
+    uploadVideoRecording(completedInterviewId || report.interview_id, recData)
+      .then(() => {
+        if (saveEl) saveEl.textContent = "Video saved to Records ✓";
+        if (recBtn) recBtn.style.display = "inline-block";
+      })
+      .catch((err) => {
+        if (saveEl) saveEl.textContent = `Recording upload failed: ${err.message}`;
+      });
+  }
 }
 
 async function cleanupMedia() {
   cancelAnimationFrame(micMeterRaf);
   micAnalyser = null;
   isRecording = false;
+  if (videoRecorder) {
+    try {
+      videoRecorder.onstop = null;
+      if (videoRecorder.state !== "inactive") videoRecorder.stop();
+    } catch (_) {}
+    videoRecorder = null;
+  }
+  videoChunks = [];
+  const recPill = el("iv-rec-pill");
+  if (recPill) recPill.style.display = "none";
   if (mediaRecorder) {
     try {
       mediaRecorder.onstop = null;
@@ -677,6 +785,14 @@ export async function openMockInterviewBriefing(
   if (el("iv-brief-type")) el("iv-brief-type").value = defaultType || "mixed";
   if (el("iv-brief-difficulty")) el("iv-brief-difficulty").value = defaultDifficulty || "medium";
   if (el("iv-brief-auto-interrupt")) el("iv-brief-auto-interrupt").checked = autoInterruptEnabled;
+  syncBriefRecordBtn();
+}
+
+function syncBriefRecordBtn() {
+  const btn = el("iv-brief-record-btn");
+  if (!btn) return;
+  btn.classList.toggle("active", recordVideoEnabled);
+  btn.textContent = recordVideoEnabled ? "● Record: ON" : "Record: OFF";
 }
 
 export async function startMockInterview(
@@ -718,84 +834,210 @@ export async function startMockInterview(
   updateCamTag("Initializing camera...", "ok");
   updateIntegrityBadge(100);
 
-  // Initialize 3D avatar and request camera + microphone right away (user gesture)
   avatar = new InterviewerAvatar3D(el("iv-avatar-canvas"));
-  await avatar.init();
-  if (myEpoch !== interviewEpoch) return;
-  setInterviewerStatus("Enabling camera & microphone...", "thinking");
+  proctor = new ProctorMonitor({
+    videoEl: el("iv-self-video"),
+    onStatusChange: (txt, kind) => {
+      const p = el("iv-proctor-status");
+      if (p) {
+        p.textContent = txt;
+        p.className = `iv-proctor-status ${kind}`;
+      }
+    },
+    onFaceState: ({ label, level }) => updateCamTag(label, level),
+    onWarning: showProctorWarning,
+    onViolationFlush: async (events) => {
+      if (!activeInterviewId || myEpoch !== interviewEpoch) return;
+      const r = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/proctor-events`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events }),
+      });
+      if (r.ok && myEpoch === interviewEpoch) {
+        const d = await r.json();
+        updateIntegrityBadge(d.integrity_score);
+      }
+    },
+  });
 
+  setInterviewerStatus("Starting interview & camera...", "thinking");
+
+  // Run 3D scene init, camera/mic acquisition, and backend /interview/start in parallel for <2s startup
   try {
-    proctor = new ProctorMonitor({
-      videoEl: el("iv-self-video"),
-      onStatusChange: (txt, kind) => {
-        const p = el("iv-proctor-status");
-        if (p) {
-          p.textContent = txt;
-          p.className = `iv-proctor-status ${kind}`;
-        }
-      },
-      onFaceState: ({ label, level }) => updateCamTag(label, level),
-      onWarning: showProctorWarning,
-      onViolationFlush: async (events) => {
-        if (!activeInterviewId || myEpoch !== interviewEpoch) return;
-        const r = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/proctor-events`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ events }),
-        });
-        if (r.ok && myEpoch === interviewEpoch) {
-          const d = await r.json();
-          updateIntegrityBadge(d.integrity_score);
-        }
-      },
-    });
-    mediaStream = await proctor.start();
+    const [, stream, startRes] = await Promise.all([
+      avatar.init(),
+      proctor.start(),
+      authFetch(`${getApiBase()}/interview/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          interview_type: interviewType,
+          difficulty,
+        }),
+        signal: activeAbortCtrl.signal,
+      }),
+    ]);
+
     if (myEpoch !== interviewEpoch) {
       await cleanupMedia();
       return;
     }
-    startMicMeter();
-  } catch (err) {
-    await cleanupMedia();
-    if (myEpoch !== interviewEpoch) return;
-    alert("Camera & microphone are required for the proctored mock interview: " + err.message);
-    showView("chat");
-    return;
-  }
 
-  setInterviewerStatus("Preparing your interview...", "thinking");
-  try {
-    const res = await authFetch(`${getApiBase()}/interview/start`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        session_id: sessionId,
-        interview_type: interviewType,
-        difficulty,
-      }),
-      signal: activeAbortCtrl.signal,
-    });
-    if (myEpoch !== interviewEpoch) return;
-    if (!res.ok) {
-      const e = await res.json().catch(() => ({}));
+    mediaStream = stream;
+    startMicMeter();
+    startFullVideoRecording();
+
+    if (!startRes.ok) {
+      const e = await startRes.json().catch(() => ({}));
       throw new Error(e.detail || "Could not start mock interview.");
     }
-    const data = await res.json();
+    const data = await startRes.json();
     if (myEpoch !== interviewEpoch) return;
 
     activeInterviewId = data.interview_id;
     el("iv-progress-pill").textContent = `Q${data.turn_index} / ${data.max_turns}`;
     el("iv-text-send-btn").disabled = false;
-    await speakText(data.question_text, myEpoch);
+    await speakText(data.question_text, myEpoch, data.audio_b64 || null);
   } catch (err) {
     if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
     await cleanupMedia();
-    alert(err.message);
+    alert("Could not start interview (ensure camera & mic permissions are granted): " + err.message);
     showView("chat");
   }
 }
 
+function closeRecordsPlayer() {
+  const card = el("records-player-card");
+  const vid = el("records-video-el");
+  if (vid) {
+    vid.pause();
+    vid.removeAttribute("src");
+    vid.load();
+  }
+  if (activePlayerUrl) {
+    URL.revokeObjectURL(activePlayerUrl);
+    activePlayerUrl = null;
+  }
+  if (card) card.style.display = "none";
+}
+
+async function playRecording(recordingId, title) {
+  const { authFetch, getApiBase } = bridge();
+  const statusEl = el("records-status");
+  if (statusEl) statusEl.textContent = "Loading video recording...";
+  closeRecordsPlayer();
+  try {
+    const res = await authFetch(`${getApiBase()}/recordings/${encodeURIComponent(recordingId)}/video`);
+    if (!res.ok) throw new Error("Could not load video.");
+    const blob = await res.blob();
+    activePlayerUrl = URL.createObjectURL(blob);
+    const vid = el("records-video-el");
+    const card = el("records-player-card");
+    if (el("records-player-title")) el("records-player-title").textContent = title || "Recording Playback";
+    if (vid) {
+      vid.src = activePlayerUrl;
+      vid.play().catch(() => {});
+    }
+    if (card) card.style.display = "flex";
+    if (statusEl) statusEl.textContent = "";
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message;
+  }
+}
+
+async function downloadRecording(recordingId, title) {
+  const { authFetch, getApiBase } = bridge();
+  try {
+    const res = await authFetch(`${getApiBase()}/recordings/${encodeURIComponent(recordingId)}/video`);
+    if (!res.ok) throw new Error("Download failed.");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(title || "mock-interview").replace(/[^a-z0-9-_]+/gi, "_")}.webm`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function deleteRecordingById(recordingId) {
+  if (!confirm("Delete this saved interview video from your account?")) return;
+  const { authFetch, getApiBase } = bridge();
+  try {
+    const res = await authFetch(`${getApiBase()}/recordings/${encodeURIComponent(recordingId)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) throw new Error("Could not delete recording.");
+    closeRecordsPlayer();
+    await loadAccountRecords();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function loadAccountRecords() {
+  const { authFetch, getApiBase, escapeHtml } = bridge();
+  const listEl = el("records-list");
+  const statusEl = el("records-status");
+  if (!listEl) return;
+  if (statusEl) statusEl.textContent = "Loading saved recordings...";
+  listEl.innerHTML = "";
+
+  try {
+    const res = await authFetch(`${getApiBase()}/recordings`);
+    if (!res.ok) throw new Error("Couldn't fetch records.");
+    const items = await res.json();
+    if (!items.length) {
+      if (statusEl) statusEl.textContent = "No saved recordings yet. Enable 'Record Interview Video' before starting a mock interview.";
+      return;
+    }
+    if (statusEl) statusEl.textContent = `${items.length} saved recording(s)`;
+
+    items.forEach((item) => {
+      const card = document.createElement("div");
+      card.className = "rec-card";
+      const mb = (item.size_bytes / (1024 * 1024)).toFixed(2);
+      const dur = item.duration_sec ? `${Math.round(item.duration_sec)}s` : "-";
+      const dt = item.created_at ? new Date(item.created_at).toLocaleString() : "";
+      card.innerHTML = `
+        <div class="rec-card-title">${escapeHtml(item.title)}</div>
+        <div class="rec-card-meta">
+          ${escapeHtml(item.interview_type.toUpperCase())} • ${escapeHtml((item.difficulty || "medium").toUpperCase())}<br>
+          Duration: ${dur} • Size: ${mb} MB<br>
+          ${escapeHtml(dt)}
+        </div>
+        <div class="rec-card-actions">
+          <button type="button" class="btn-action-small rec-play-btn">Watch</button>
+          <button type="button" class="btn-action-small rec-dl-btn">Download</button>
+          <button type="button" class="btn-action-small rec-del-btn">Delete</button>
+        </div>
+      `;
+      card.querySelector(".rec-play-btn").addEventListener("click", () => playRecording(item.id, item.title));
+      card.querySelector(".rec-dl-btn").addEventListener("click", () => downloadRecording(item.id, item.title));
+      card.querySelector(".rec-del-btn").addEventListener("click", () => deleteRecordingById(item.id));
+      listEl.appendChild(card);
+    });
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message;
+  }
+}
+
+export async function openRecordsView() {
+  bridge().showView("records");
+  closeRecordsPlayer();
+  await loadAccountRecords();
+}
+
 function bindInterviewControls() {
+  el("iv-brief-record-btn")?.addEventListener("click", () => {
+    recordVideoEnabled = !recordVideoEnabled;
+    syncBriefRecordBtn();
+  });
   el("iv-begin-btn")?.addEventListener("click", () => {
     const sid = pendingSessionId || bridge().getThreadId();
     const t = el("iv-brief-type")?.value || "mixed";
@@ -821,6 +1063,12 @@ function bindInterviewControls() {
       submitTextAnswer();
     }
   });
+  el("records-refresh-btn")?.addEventListener("click", loadAccountRecords);
+  el("records-back-btn")?.addEventListener("click", () => {
+    const tid = bridge().getThreadId();
+    bridge().showView(tid ? "chat" : "setup");
+  });
+  el("records-player-close")?.addEventListener("click", closeRecordsPlayer);
 }
 
 if (document.readyState === "loading") {
@@ -832,3 +1080,5 @@ if (document.readyState === "loading") {
 window.openMockInterviewBriefing = openMockInterviewBriefing;
 window.startMockInterview = startMockInterview;
 window.cleanupMockInterview = cleanupMedia;
+window.openRecordsView = openRecordsView;
+window.closeRecordsPlayer = closeRecordsPlayer;

@@ -3,7 +3,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 
 import interview_engine as ie
 from auth import current_user
-from db.models import ChatSession, InterviewTurn, MockInterview, ProctorEvent
+from db.models import ChatSession, InterviewRecording, InterviewTurn, MockInterview, ProctorEvent
 from db.session import get_db
 from ratelimit import chat_per_minute
 
@@ -20,6 +20,7 @@ logger = logging.getLogger("interview_coach.interview_api")
 router = APIRouter(tags=["interview"])
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB (~several minutes of webm/opus speech)
+MAX_RECORDING_BYTES = 25 * 1024 * 1024  # 25 MB max video recording per session
 DEFAULT_MAX_TURNS = 7
 SEVERITY_PENALTY = {"low": 3, "medium": 5, "high": 10}
 _PROJECTS_CACHE: dict[str, list[str]] = {}
@@ -278,17 +279,18 @@ async def start_interview(
     await db.rollback()
 
     try:
-        projects, opening_q = await asyncio.gather(
+        opening_q = await asyncio.to_thread(
+            ie.generate_opening_question,
+            company_name,
+            role,
+            resume_text,
+            body.interview_type,
+            avoid_questions,
+            body.difficulty,
+        )
+        projects, audio_b64 = await asyncio.gather(
             asyncio.to_thread(ie.extract_resume_projects, resume_text),
-            asyncio.to_thread(
-                ie.generate_opening_question,
-                company_name,
-                role,
-                resume_text,
-                body.interview_type,
-                avoid_questions,
-                body.difficulty,
-            ),
+            ie.synthesize_speech_b64(opening_q, timeout_sec=6.0),
         )
     except Exception as e:
         logger.error("Failed to generate opening interview question: %s", e)
@@ -334,6 +336,7 @@ async def start_interview(
         "max_turns": max_turns,
         "projects_detected": projects,
         "question_text": opening_q,
+        "audio_b64": audio_b64,
     }
 
 
@@ -455,6 +458,7 @@ async def submit_interview_answer(
         if eval_res["is_clarification"]:
             turn_row.question_text = eval_res["spoken_reply"]
             await db.commit()
+            reply_audio_b64 = await ie.synthesize_speech_b64(eval_res["spoken_reply"], timeout_sec=6.0)
             return {
                 "is_clarification": True,
                 "transcript": transcript,
@@ -464,6 +468,7 @@ async def submit_interview_answer(
                 "communication_score": eval_res["communication_score"],
                 "feedback": eval_res["feedback"],
                 "spoken_reply": eval_res["spoken_reply"],
+                "audio_b64": reply_audio_b64,
                 "next_turn_index": active_turn_index,
                 "max_turns": max_turns,
                 "should_end": False,
@@ -506,6 +511,8 @@ async def submit_interview_answer(
         loaded = await _get_owned_interview(db, interview_id, user["sub"], with_children=True)
         report = await _finalize_interview(db, loaded, company_name, role)
 
+    reply_audio_b64 = await ie.synthesize_speech_b64(eval_res["spoken_reply"], timeout_sec=6.0)
+
     return {
         "is_clarification": False,
         "transcript": transcript,
@@ -515,6 +522,7 @@ async def submit_interview_answer(
         "communication_score": eval_res["communication_score"],
         "feedback": eval_res["feedback"],
         "spoken_reply": eval_res["spoken_reply"],
+        "audio_b64": reply_audio_b64,
         "next_turn_index": next_turn_index,
         "max_turns": max_turns,
         "should_end": eval_res["should_end"],
@@ -609,3 +617,161 @@ async def list_session_interviews(
         }
         for r in rows
     ]
+
+
+@router.post("/interview/{interview_id}/recording")
+async def upload_interview_recording(
+    interview_id: str,
+    video: UploadFile = File(...),
+    duration_sec: float | None = Form(None),
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    interview = await _get_owned_interview(db, interview_id, user["sub"])
+    data = await video.read(MAX_RECORDING_BYTES + 1)
+    if len(data) > MAX_RECORDING_BYTES:
+        raise HTTPException(status_code=413, detail="Video recording exceeds 25 MB limit.")
+    if len(data) < 256:
+        raise HTTPException(status_code=400, detail="Video recording was empty.")
+
+    mime_type = (video.content_type or "video/webm").split(";")[0].strip() or "video/webm"
+    title = interview.session.title if interview.session else "Mock Interview Recording"
+
+    rec = InterviewRecording(
+        user_id=uuid.UUID(str(user["sub"])),
+        session_id=interview.session_id,
+        interview_id=interview.id,
+        title=title[:200],
+        interview_type=interview.interview_type,
+        difficulty=interview.difficulty or "medium",
+        duration_sec=round(duration_sec, 1) if duration_sec else None,
+        size_bytes=len(data),
+        mime_type=mime_type,
+        video_data=data,
+    )
+    db.add(rec)
+    await db.commit()
+    await db.refresh(rec, attribute_names=["id", "created_at"])
+
+    return {
+        "id": str(rec.id),
+        "interview_id": str(interview.id),
+        "title": rec.title,
+        "interview_type": rec.interview_type,
+        "difficulty": rec.difficulty,
+        "duration_sec": rec.duration_sec,
+        "size_bytes": rec.size_bytes,
+        "mime_type": rec.mime_type,
+        "created_at": rec.created_at,
+    }
+
+
+@router.get("/recordings")
+async def list_account_recordings(
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    uid = uuid.UUID(str(user["sub"]))
+    stmt = (
+        select(
+            InterviewRecording.id,
+            InterviewRecording.interview_id,
+            InterviewRecording.session_id,
+            InterviewRecording.title,
+            InterviewRecording.interview_type,
+            InterviewRecording.difficulty,
+            InterviewRecording.duration_sec,
+            InterviewRecording.size_bytes,
+            InterviewRecording.mime_type,
+            InterviewRecording.created_at,
+        )
+        .where(InterviewRecording.user_id == uid)
+        .order_by(InterviewRecording.created_at.desc())
+        .limit(50)
+    )
+    rows = (await db.execute(stmt)).all()
+    return [
+        {
+            "id": str(r.id),
+            "interview_id": str(r.interview_id) if r.interview_id else None,
+            "session_id": str(r.session_id) if r.session_id else None,
+            "title": r.title,
+            "interview_type": r.interview_type,
+            "difficulty": r.difficulty,
+            "duration_sec": r.duration_sec,
+            "size_bytes": r.size_bytes,
+            "mime_type": r.mime_type,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/recordings/{recording_id}/video")
+async def stream_recording_video(
+    recording_id: str,
+    request: Request,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        rid = uuid.UUID(recording_id)
+        uid = uuid.UUID(str(user["sub"]))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+
+    rec = await db.scalar(
+        select(InterviewRecording).where(InterviewRecording.id == rid, InterviewRecording.user_id == uid)
+    )
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+
+    data = rec.video_data
+    total = len(data)
+    range_header = request.headers.get("range")
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, max-age=3600",
+        "Content-Disposition": f'inline; filename="interview-{recording_id}.webm"',
+    }
+
+    if range_header and range_header.startswith("bytes="):
+        spec = range_header[6:].split(",")[0].strip()
+        start_str, _, end_str = spec.partition("-")
+        try:
+            start = int(start_str) if start_str else 0
+            end = int(end_str) if end_str else total - 1
+        except ValueError:
+            start, end = 0, total - 1
+        start = max(0, min(start, total - 1))
+        end = max(start, min(end, total - 1))
+        chunk = data[start : end + 1]
+        headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+        headers["Content-Length"] = str(len(chunk))
+        return Response(content=chunk, status_code=206, media_type=rec.mime_type, headers=headers)
+
+    headers["Content-Length"] = str(total)
+    return Response(content=data, status_code=200, media_type=rec.mime_type, headers=headers)
+
+
+@router.delete("/recordings/{recording_id}")
+async def delete_recording(
+    recording_id: str,
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        rid = uuid.UUID(recording_id)
+        uid = uuid.UUID(str(user["sub"]))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+
+    rec = await db.scalar(
+        select(InterviewRecording).where(InterviewRecording.id == rid, InterviewRecording.user_id == uid)
+    )
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+
+    await db.delete(rec)
+    await db.commit()
+    return {"status": "ok"}

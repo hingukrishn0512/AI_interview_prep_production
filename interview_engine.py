@@ -1,3 +1,5 @@
+import asyncio
+import base64
 import json
 import logging
 import os
@@ -11,6 +13,7 @@ from groq import Groq
 logger = logging.getLogger("interview_coach.interview")
 
 INTERVIEW_LLM_MODEL = os.getenv("INTERVIEW_LLM_MODEL", "openai/gpt-oss-120b")
+FAST_LLM_MODEL = os.getenv("INTERVIEW_FAST_LLM_MODEL", "llama-3.1-8b-instant")
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "whisper-large-v3-turbo")
 DEFAULT_TTS_VOICE = os.getenv("INTERVIEW_TTS_VOICE", "en-US-AndrewNeural")
 
@@ -52,14 +55,25 @@ def _extract_json(raw: str) -> dict[str, Any]:
     return json.loads(text)
 
 
-def _chat_completion(prompt: str, temperature: float = 0.35) -> str:
+def _chat_completion(prompt: str, temperature: float = 0.35, model: str | None = None) -> str:
     client = _get_groq_client()
-    resp = client.chat.completions.create(
-        model=INTERVIEW_LLM_MODEL,
-        temperature=temperature,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return (resp.choices[0].message.content or "").strip()
+    chosen = model or INTERVIEW_LLM_MODEL
+    try:
+        resp = client.chat.completions.create(
+            model=chosen,
+            temperature=temperature,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        return (resp.choices[0].message.content or "").strip()
+    except Exception:
+        if chosen != INTERVIEW_LLM_MODEL:
+            resp = client.chat.completions.create(
+                model=INTERVIEW_LLM_MODEL,
+                temperature=temperature,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            return (resp.choices[0].message.content or "").strip()
+        raise
 
 
 async def synthesize_speech(text: str, voice: str = DEFAULT_TTS_VOICE) -> bytes:
@@ -73,6 +87,16 @@ async def synthesize_speech(text: str, voice: str = DEFAULT_TTS_VOICE) -> bytes:
         if msg.get("type") == "audio" and msg.get("data"):
             chunks.append(msg["data"])
     return b"".join(chunks)
+
+
+async def synthesize_speech_b64(text: str, timeout_sec: float = 6.0) -> str | None:
+    """Best-effort base64 MP3 synthesis for inline API responses."""
+    try:
+        audio = await asyncio.wait_for(synthesize_speech(text), timeout=timeout_sec)
+        return base64.b64encode(audio).decode("ascii") if audio else None
+    except Exception as e:
+        logger.warning("Inline TTS skipped: %s", e)
+        return None
 
 
 def transcribe_audio(audio_bytes: bytes, filename: str = "answer.webm") -> dict[str, Any]:
@@ -201,7 +225,7 @@ If no projects section or projects exist, return {{"projects": []}}. Do not inve
 Resume:
 \"\"\"{text[:5000]}\"\"\""""
     try:
-        raw = _chat_completion(prompt, temperature=0.0)
+        raw = _chat_completion(prompt, temperature=0.0, model=FAST_LLM_MODEL)
         parsed = _extract_json(raw)
         items = parsed.get("projects") or []
         return [str(p).strip() for p in items if str(p).strip()][:8]
@@ -264,8 +288,8 @@ Write your opening greeting in 2-3 natural spoken sentences:
 CRITICAL RULES:
 - Do NOT ask a technical or project question yet; Turn 1 is strictly a welcome and self-introduction.
 - Output plain spoken English ONLY (no markdown, no bullet points, no asterisks, no labels).
-- Keep it fresh, conversational, and under 60 words so it sounds natural when spoken aloud."""
-    return _chat_completion(prompt, temperature=0.75)
+- Keep it fresh, conversational, and under 55 words so it sounds natural when spoken aloud."""
+    return _chat_completion(prompt, temperature=0.75, model=FAST_LLM_MODEL)
 
 
 def evaluate_and_respond(

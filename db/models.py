@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import ForeignKey, String, Text, Integer, SmallInteger, Float, DateTime, func
+from sqlalchemy import ForeignKey, String, Text, Integer, SmallInteger, Float, LargeBinary, DateTime, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -115,3 +115,19 @@ class ProctorEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     interview: Mapped["MockInterview"] = relationship(back_populates="proctor_events")
+
+
+class InterviewRecording(Base):
+    __tablename__ = "interview_recordings"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sessions.id", ondelete="SET NULL"), nullable=True)
+    interview_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("mock_interviews.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(200), default="Mock Interview Recording")
+    interview_type: Mapped[str] = mapped_column(String(50), default="mixed")
+    difficulty: Mapped[str] = mapped_column(String(20), default="medium")
+    duration_sec: Mapped[float | None] = mapped_column(Float, nullable=True)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    mime_type: Mapped[str] = mapped_column(String(100), default="video/webm")
+    video_data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

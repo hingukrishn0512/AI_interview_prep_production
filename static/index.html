@@ -1066,6 +1066,75 @@
   .iv-report-turn { padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
   .iv-report-turn:first-of-type { border-top: none; padding-top: 0; }
   .iv-proctor-log { padding-left: 18px; font-size: 13px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px; }
+  .iv-pill.rec { border-color: rgba(239, 68, 68, 0.7); color: #fca5a5; background: rgba(239, 68, 68, 0.16); display: none; }
+  .iv-record-toggle-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .iv-record-toggle-btn {
+    padding: 7px 13px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .iv-record-toggle-btn.active {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: #ef4444;
+    color: #fecaca;
+  }
+
+  /* --- Account Records View (#view-records) --- */
+  #view-records {
+    flex: 1;
+    min-height: 0;
+    padding: 22px 24px;
+    overflow-y: auto;
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .records-wrap { max-width: 980px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .records-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .records-player-card {
+    display: none;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .records-player-card video {
+    width: 100%;
+    max-height: 420px;
+    border-radius: 10px;
+    background: #000000;
+  }
+  .records-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .rec-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .rec-card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .rec-card-meta { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+  .rec-card-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 
   @media (max-width: 900px) {
     .iv-room-stage { grid-template-columns: 1fr; }
@@ -1096,6 +1165,14 @@
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
       <span>New chat</span>
+    </button>
+
+    <button class="btn-new-chat" id="btn-sidebar-records" style="margin-top:-6px; margin-bottom:10px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="23 7 16 12 23 17 23 7"></polygon>
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+      </svg>
+      <span>Records</span>
     </button>
 
     <div class="sidebar-section-title">Recents</div>
@@ -1306,6 +1383,14 @@
           </div>
         </div>
 
+        <div class="iv-record-toggle-box">
+          <div>
+            <div style="font-size:13.5px; font-weight:600; color:var(--text-primary);">Record Interview Video</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Save webcam &amp; voice to your account Records so you can review your expressions.</div>
+          </div>
+          <button type="button" class="iv-record-toggle-btn" id="iv-brief-record-btn">Record: OFF</button>
+        </div>
+
         <label class="iv-checkbox-row">
           <input type="checkbox" id="iv-brief-auto-interrupt">
           <span>Enable hands-free voice interruption (recommended with headphones)</span>
@@ -1321,6 +1406,7 @@
         <div class="iv-pills">
           <span class="iv-pill" id="iv-progress-pill">Q1 / 6</span>
           <span class="iv-pill" id="iv-difficulty-pill">MEDIUM</span>
+          <span class="iv-pill rec" id="iv-rec-pill">● REC</span>
           <span class="iv-pill" id="iv-integrity-pill">Integrity: 100%</span>
           <span class="iv-proctor-status" id="iv-proctor-status">Initializing proctor...</span>
         </div>
@@ -1363,6 +1449,33 @@
 
       <div id="iv-report-panel"></div>
     </section>
+
+    <!-- View 5: Account Interview Records -->
+    <section class="view-panel" id="view-records">
+      <div class="records-wrap">
+        <div class="records-header">
+          <div>
+            <h2 style="font-size:20px; font-weight:700;">Interview Records</h2>
+            <p style="font-size:13px; color:var(--text-secondary); margin-top:3px;">Saved video recordings of your mock interviews to review expressions, confidence, and speaking delivery.</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-action-small" id="records-refresh-btn">Refresh</button>
+            <button type="button" class="btn-action-small" id="records-back-btn">Back</button>
+          </div>
+        </div>
+
+        <div class="records-player-card" id="records-player-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <strong id="records-player-title" style="font-size:14px;">Recording Playback</strong>
+            <button type="button" class="btn-action-small" id="records-player-close">Close Player</button>
+          </div>
+          <video id="records-video-el" controls playsinline></video>
+        </div>
+
+        <div id="records-status" style="font-size:13px; color:var(--text-muted);"></div>
+        <div class="records-grid" id="records-list"></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -1398,6 +1511,7 @@
   const sidebarToggleBtn = document.getElementById("sidebar-toggle");
   const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
   const btnSidebarNew = document.getElementById("btn-sidebar-new");
+  const btnSidebarRecords = document.getElementById("btn-sidebar-records");
   const sidebarBrandBtn = document.getElementById("sidebar-brand-btn");
   const sidebarRecents = document.getElementById("sidebar-recents");
   const userAvatar = document.getElementById("user-avatar");
@@ -1416,6 +1530,7 @@
   const viewSetup = document.getElementById("view-setup");
   const viewChat = document.getElementById("view-chat");
   const viewInterview = document.getElementById("view-interview");
+  const viewRecords = document.getElementById("view-records");
 
   const modeChatBtn = document.getElementById("mode-chat-btn");
   const modeInterviewBtn = document.getElementById("mode-interview-btn");
@@ -1490,6 +1605,10 @@
     if (window.innerWidth <= 768) sidebar.classList.remove("open");
     clearChatUI();
     showView("setup");
+  });
+  btnSidebarRecords.addEventListener("click", () => {
+    if (window.innerWidth <= 768) sidebar.classList.remove("open");
+    window.openRecordsView?.();
   });
   sidebarBrandBtn.addEventListener("click", (e) => {
     e.preventDefault();
@@ -1573,10 +1692,14 @@
     if (view !== "interview") {
       window.cleanupMockInterview?.();
     }
+    if (view !== "records") {
+      window.closeRecordsPlayer?.();
+    }
     viewAuth.style.display = view === "auth" ? "flex" : "none";
     viewSetup.style.display = view === "setup" ? "flex" : "none";
     viewChat.style.display = view === "chat" ? "flex" : "none";
     viewInterview.style.display = view === "interview" ? "flex" : "none";
+    viewRecords.style.display = view === "records" ? "flex" : "none";
 
     sidebar.style.display = view === "auth" ? "none" : "flex";
     sidebarToggleBtn.style.display = view === "auth" ? "none" : "flex";
@@ -1597,6 +1720,11 @@
     } else if (view === "interview") {
       topAuthBrand.style.display = "none";
       topSessionWrap.style.display = "flex";
+      topActions.style.display = "none";
+    } else if (view === "records") {
+      topAuthBrand.style.display = "none";
+      topSessionWrap.style.display = "flex";
+      topTitle.textContent = "Account Records";
       topActions.style.display = "none";
     }
   }
