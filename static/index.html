@@ -6,41 +6,73 @@
 <title>AI Prep Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <style>
+  /* Design System Variables (Step 1) */
   :root {
-    --bg-main: #212121;
-    --bg-sidebar: #171717;
-    --bg-card: #171717;
-    --bg-input: #0d0d0d;
-    --bg-surface: #2f2f2f;
-    --bg-hover: #383838;
-    --border: rgba(255, 255, 255, 0.12);
-    --border-strong: rgba(255, 255, 255, 0.24);
-    --text-primary: #ffffff;
-    --text-secondary: #b4b4b4;
-    --text-muted: #8e8e8e;
-    --btn-primary-bg: #ffffff;
-    --btn-primary-text: #000000;
-    --btn-primary-hover: #e5e5e5;
+    --bg-main: #161B26;
+    --bg-sidebar: #111620;
+    --bg-card: #202735;
+    --bg-input: #121722;
+    --bg-surface: #283142;
+    --bg-hover: #313C52;
+    --border: rgba(238, 241, 246, 0.12);
+    --border-strong: rgba(238, 241, 246, 0.24);
+    --text-primary: #EEF1F6;
+    --text-secondary: #9AA5B8;
+    --text-muted: #7C889D;
+    --btn-primary-bg: #5B8CFF;
+    --btn-primary-text: #0E1420;
+    --btn-primary-hover: #759EFF;
+    --accent: #5B8CFF;
+    --accent-soft: rgba(91, 140, 255, 0.16);
+    --success: #3CC98E;
+    --success-soft: rgba(60, 201, 142, 0.16);
+    --warning: #F5B841;
+    --warning-soft: rgba(245, 184, 65, 0.15);
+    --danger: #F06A6A;
+    --danger-soft: rgba(240, 106, 106, 0.16);
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --focus-ring: 0 0 0 3px rgba(91, 140, 255, 0.35);
+    --shadow-card: 0 14px 36px rgba(6, 10, 18, 0.45);
   }
 
   * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(154, 165, 184, 0.25) transparent;
   }
-  *::-webkit-scrollbar { display: none; }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: rgba(154, 165, 184, 0.25); border-radius: 999px; }
 
   html, body {
     height: 100%;
     background-color: var(--bg-main);
     color: var(--text-primary);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-sans);
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Clear keyboard focus indicator across all interactive controls */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  h1, h2, h3, .serif-heading {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
   }
 
   .app-shell {
@@ -89,11 +121,11 @@
   }
 
   .brand-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-    background: #ffffff;
-    color: #000000;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -106,17 +138,17 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    background: transparent;
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 9px 12px;
-    margin: 6px 12px 14px;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 6px 12px 12px;
     color: var(--text-primary);
     font-family: inherit;
     font-size: 13.5px;
     font-weight: 500;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background 0.15s, border-color 0.15s, transform 0.12s;
   }
   .btn-new-chat:hover {
     background: var(--bg-hover);
@@ -308,15 +340,17 @@
   .session-actions-top {
     display: flex;
     gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .btn-action-small {
-    background: var(--bg-surface);
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    color: var(--text-secondary);
-    font-size: 12px;
+    color: var(--text-primary);
+    font-size: 12.5px;
     font-weight: 500;
-    padding: 6px 11px;
-    border-radius: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
     cursor: pointer;
     font-family: inherit;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -325,6 +359,16 @@
     background: var(--bg-hover);
     color: var(--text-primary);
     border-color: var(--border-strong);
+  }
+  .btn-action-small.primary {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .btn-action-small.primary:hover {
+    background: var(--btn-primary-hover);
+    color: var(--btn-primary-text);
   }
 
   /* Screens inside main viewport */
@@ -344,15 +388,15 @@
   }
   .auth-card {
     width: 100%;
-    max-width: 390px;
+    max-width: 400px;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 16px;
     padding: 34px 30px;
     display: flex;
     flex-direction: column;
     gap: 18px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--shadow-card);
   }
   .auth-brand-badge {
     display: flex;
@@ -362,24 +406,23 @@
     margin-bottom: 2px;
   }
   .auth-brand-badge .brand-icon {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     font-size: 17px;
-    border-radius: 9px;
+    border-radius: 10px;
   }
   .auth-card h2 {
-    font-size: 21px;
-    font-weight: 700;
+    font-size: 24px;
+    font-weight: 600;
     text-align: center;
     color: var(--text-primary);
-    letter-spacing: -0.01em;
   }
   .auth-card-subtitle {
-    font-size: 13px;
-    color: var(--text-muted);
+    font-size: 13.5px;
+    color: var(--text-secondary);
     text-align: center;
-    margin-top: -12px;
-    line-height: 1.45;
+    margin-top: -10px;
+    line-height: 1.5;
   }
 
   .auth-tabs {
@@ -428,38 +471,42 @@
     width: 100%;
     background: var(--bg-input);
     border: 1px solid var(--border-strong);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 12px 14px;
     color: var(--text-primary);
     font-family: inherit;
     font-size: 14px;
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  .auth-field input:focus { border-color: #ffffff; }
+  .auth-field input:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
 
   .btn-auth-submit {
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
     border: none;
-    border-radius: 8px;
-    padding: 12.5px;
+    border-radius: 10px;
+    padding: 13px 16px;
     font-size: 14.5px;
     font-weight: 700;
     cursor: pointer;
     margin-top: 4px;
     font-family: inherit;
-    transition: background 0.15s;
+    transition: background 0.15s, transform 0.12s;
   }
   .btn-auth-submit:hover { background: var(--btn-primary-hover); }
-  .btn-auth-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-auth-submit:active { transform: translateY(1px); }
+  .btn-auth-submit:disabled { opacity: 0.55; cursor: not-allowed; }
 
   /* Chrome autofill background fix - keeps background dark */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #ffffff !important;
-    -webkit-box-shadow: 0 0 0px 1000px #0d0d0d inset !important;
+    -webkit-text-fill-color: #EEF1F6 !important;
+    -webkit-box-shadow: 0 0 0px 1000px #121722 inset !important;
     transition: background-color 5000s ease-in-out 0s;
   }
 
@@ -472,32 +519,35 @@
   }
   .setup-container {
     width: 100%;
-    max-width: 480px;
+    max-width: 500px;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 32px 28px;
+    border-radius: 16px;
+    padding: 30px 28px;
     display: flex;
     flex-direction: column;
     gap: 18px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--shadow-card);
   }
-  .setup-head h2 { font-size: 20px; font-weight: 700; margin-bottom: 4px; color: var(--text-primary); }
-  .setup-head p { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+  .setup-head h2 { font-size: 22px; font-weight: 600; margin-bottom: 4px; color: var(--text-primary); }
+  .setup-head p { font-size: 13.5px; color: var(--text-secondary); line-height: 1.55; }
 
   .file-drop-box {
     position: relative;
     background: var(--bg-input);
     border: 1px dashed var(--border-strong);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     cursor: pointer;
-    transition: border-color 0.15s;
+    transition: border-color 0.15s, background 0.15s;
   }
-  .file-drop-box:hover { border-color: #ffffff; }
+  .file-drop-box:hover {
+    border-color: var(--accent);
+    background: rgba(91, 140, 255, 0.06);
+  }
   .file-drop-box input {
     position: absolute;
     inset: 0;
@@ -540,11 +590,11 @@
   }
 
   .msg-avatar {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    background: #ffffff;
-    color: #000000;
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -573,9 +623,9 @@
   }
 
   .message-row.user .msg-bubble {
-    background: var(--bg-surface);
-    border-radius: 20px 20px 4px 20px;
-    padding: 10px 18px;
+    background: var(--bg-card);
+    border-radius: 18px 18px 4px 18px;
+    padding: 11px 18px;
     white-space: pre-wrap;
     border: 1px solid var(--border);
   }
@@ -589,7 +639,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--text-muted);
+    color: var(--accent);
     margin-bottom: 2px;
   }
 
@@ -597,18 +647,18 @@
   .msg-bubble p:last-child { margin-bottom: 0; }
   .msg-bubble ul { margin: 4px 0 8px; padding-left: 20px; }
   .msg-bubble li { margin-bottom: 3px; }
-  .msg-bubble strong { color: #ffffff; font-weight: 600; }
+  .msg-bubble strong { color: var(--text-primary); font-weight: 600; }
   .msg-bubble code {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(91, 140, 255, 0.14);
     border-radius: 4px;
     padding: 1px 5px;
   }
   .msg-bubble pre {
-    background: #0d0d0d;
+    background: var(--bg-input);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 12px 14px;
     margin: 10px 0;
     overflow-x: auto;
@@ -659,18 +709,19 @@
   .composer-capsule {
     width: 100%;
     max-width: 760px;
-    background: var(--bg-surface);
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 28px;
+    border-radius: 24px;
     padding: 10px 14px 10px 18px;
     display: flex;
     align-items: flex-end;
     gap: 10px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-    transition: border-color 0.15s;
+    box-shadow: 0 8px 24px rgba(6, 10, 18, 0.4);
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
   .composer-capsule:focus-within {
-    border-color: var(--border-strong);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
 
   .composer-plus-btn {
@@ -709,11 +760,11 @@
   #user-input::placeholder { color: var(--text-muted); }
 
   #send-btn {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    background: #ffffff;
-    color: #000000;
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
     border: none;
     display: flex;
     align-items: center;
@@ -724,9 +775,12 @@
     font-weight: 700;
     transition: background 0.15s, opacity 0.15s;
   }
+  #send-btn:hover:not(:disabled) {
+    background: var(--btn-primary-hover);
+  }
   #send-btn:disabled {
-    background: #424242;
-    color: #8e8e8e;
+    background: var(--bg-surface);
+    color: var(--text-muted);
     cursor: not-allowed;
   }
 
@@ -776,14 +830,14 @@
   @keyframes wavePulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 
   .error-text {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    color: #ffffff;
+    background: var(--danger-soft);
+    border: 1px solid rgba(240, 106, 106, 0.45);
+    color: var(--text-primary);
     font-size: 13px;
-    border-radius: 8px;
-    padding: 9px 12px;
+    border-radius: 10px;
+    padding: 10px 12px;
     display: none;
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
   @media (max-width: 768px) {
@@ -797,6 +851,26 @@
     }
     #sidebar.open {
       transform: translateX(0);
+    }
+    .top-bar {
+      padding: 10px 12px;
+      gap: 8px;
+    }
+    .session-actions-top {
+      gap: 6px;
+    }
+    .btn-action-small {
+      padding: 6px 9px;
+      font-size: 11.5px;
+    }
+    .msg-body {
+      max-width: 92%;
+    }
+    .message-row.user .msg-body {
+      max-width: 86%;
+    }
+    .setup-container, .auth-card {
+      padding: 24px 18px;
     }
   }
 
@@ -820,40 +894,55 @@
   .mode-card-btn strong { display: block; font-size: 13.5px; color: var(--text-primary); margin-bottom: 3px; }
   .mode-card-btn span { font-size: 12px; color: var(--text-muted); }
   .mode-card-btn.active {
-    border-color: #ffffff;
-    background: var(--bg-surface);
+    border-color: var(--accent);
+    background: var(--accent-soft);
     color: var(--text-primary);
   }
   .iv-select {
     width: 100%;
     background: var(--bg-input);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     color: var(--text-primary);
     border-radius: 10px;
     padding: 10px 12px;
     font-family: inherit;
     font-size: 13.5px;
     outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .iv-select:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+
+  /* Hide sidebar and main app top bar during live interview room */
+  .app-shell.room-focus #sidebar,
+  .app-shell.room-focus > #main-viewport > .top-bar {
+    display: none !important;
   }
 
   #view-interview {
     flex: 1;
     min-height: 0;
-    padding: 18px 22px;
+    padding: 14px 20px;
     overflow-y: auto;
     display: none;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   .iv-room-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
-    max-width: 1120px;
+    max-width: 1240px;
     width: 100%;
     margin: 0 auto;
+    padding: 10px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
   }
   .iv-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .iv-pill {
@@ -862,29 +951,47 @@
     padding: 5px 11px;
     border-radius: 999px;
     border: 1px solid var(--border-strong);
-    background: var(--bg-card);
+    background: var(--bg-input);
     color: var(--text-primary);
   }
-  .iv-pill.warn { border-color: #f59e0b; color: #fbbf24; }
-  .iv-proctor-status { font-size: 12px; color: #34d399; }
-  .iv-proctor-status.warn { color: #fbbf24; }
+  .iv-pill.timer { font-family: var(--font-mono); color: var(--accent); border-color: rgba(91, 140, 255, 0.4); }
+  .iv-pill.warn { border-color: rgba(245, 184, 65, 0.55); color: var(--warning); background: var(--warning-soft); }
+  .iv-proctor-status { font-size: 12px; color: var(--success); }
+  .iv-proctor-status.warn { color: var(--warning); }
+  .iv-end-btn {
+    background: var(--danger-soft);
+    border: 1px solid rgba(240, 106, 106, 0.55);
+    color: #ffd5d5;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .iv-end-btn:hover:not(:disabled) {
+    background: rgba(240, 106, 106, 0.28);
+    border-color: var(--danger);
+  }
+  .iv-end-btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .iv-proctor-warning {
     display: none;
-    max-width: 1120px;
+    max-width: 1240px;
     width: 100%;
     margin: 0 auto;
-    padding: 9px 14px;
-    border-radius: 8px;
-    background: rgba(245, 158, 11, 0.14);
-    border: 1px solid rgba(245, 158, 11, 0.45);
-    color: #fcd34d;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--warning-soft);
+    border: 1px solid rgba(245, 184, 65, 0.45);
+    color: var(--warning);
     font-size: 13px;
   }
   .iv-room-stage {
     display: grid;
-    grid-template-columns: 1.35fr 0.95fr;
-    gap: 18px;
-    max-width: 1120px;
+    grid-template-columns: 1.55fr 0.95fr;
+    gap: 16px;
+    max-width: 1240px;
     width: 100%;
     margin: 0 auto;
     align-items: start;
@@ -893,43 +1000,126 @@
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 16px;
+    padding: 14px;
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
-  #iv-avatar-canvas {
+  .iv-hero-stage {
+    position: relative;
     width: 100%;
-    height: 310px;
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
-    background: #111114;
+    background: var(--bg-main);
     border: 1px solid var(--border);
   }
-  .iv-avatar-bar {
+  #iv-avatar-canvas {
+    width: 100%;
+    height: clamp(380px, 58vh, 540px);
+    background: var(--bg-main);
+  }
+  .iv-hero-top {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12.5px;
-    color: var(--text-secondary);
+    gap: 8px;
+    pointer-events: none;
+  }
+  .iv-hero-top > * { pointer-events: auto; }
+  .iv-avatar-status-pill {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(14, 20, 32, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+  }
+  .iv-question-overlay {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    background: rgba(16, 21, 32, 0.84);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 12px 15px;
+    max-height: 36%;
+    overflow-y: auto;
+  }
+  .iv-question-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin-bottom: 4px;
   }
   .iv-question-box {
-    background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px;
-    font-size: 14.5px;
-    line-height: 1.55;
+    font-family: var(--font-serif);
+    font-size: 16.5px;
+    line-height: 1.5;
     color: var(--text-primary);
   }
   .iv-video-wrap {
     position: relative;
     width: 100%;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 10;
+    max-height: 170px;
     border-radius: 10px;
     overflow: hidden;
-    background: #09090b;
+    background: var(--bg-input);
     border: 1px solid var(--border);
+  }
+  .iv-transcript-card {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .iv-transcript-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+  .iv-transcript-list {
+    max-height: 210px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  .iv-tr-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+  }
+  .iv-tr-item.q { border-left: 3px solid var(--accent); }
+  .iv-tr-item.a { border-left: 3px solid var(--success); }
+  .iv-tr-meta { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; }
+  .iv-record-btn-sub {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: 0.85;
+    margin-top: 2px;
   }
   #iv-self-video {
     width: 100%;
@@ -945,53 +1135,109 @@
     font-weight: 600;
     padding: 4px 9px;
     border-radius: 6px;
-    background: rgba(0, 0, 0, 0.78);
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    color: #34d399;
+    background: rgba(14, 20, 32, 0.85);
+    border: 1px solid rgba(60, 201, 142, 0.5);
+    color: var(--success);
   }
-  .iv-cam-tag.warn { border-color: rgba(245, 158, 11, 0.55); color: #fbbf24; }
-  .iv-cam-tag.danger { border-color: rgba(239, 68, 68, 0.65); color: #f87171; }
+  .iv-cam-tag.warn { border-color: rgba(245, 184, 65, 0.55); color: var(--warning); }
+  .iv-cam-tag.danger { border-color: rgba(240, 106, 106, 0.65); color: var(--danger); }
   .iv-error-banner {
     display: none;
-    max-width: 1120px;
+    max-width: 1240px;
     width: 100%;
     margin: 0 auto;
-    padding: 9px 14px;
-    border-radius: 8px;
-    background: rgba(239, 68, 68, 0.14);
-    border: 1px solid rgba(239, 68, 68, 0.45);
-    color: #fca5a5;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--danger-soft);
+    border: 1px solid rgba(240, 106, 106, 0.45);
+    color: #ffd5d5;
     font-size: 13px;
   }
   .iv-briefing-card {
     display: none;
-    max-width: 660px;
+    max-width: 960px;
     width: 100%;
     margin: auto;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 24px;
+    border-radius: 16px;
+    padding: 20px 22px;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
+    box-shadow: var(--shadow-card);
   }
-  .iv-briefing-card h2 { font-size: 20px; font-weight: 700; }
-  .iv-briefing-desc { font-size: 13.5px; color: var(--text-secondary); line-height: 1.55; }
+  .iv-brief-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .iv-brief-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .iv-briefing-card h2 { font-size: 21px; font-weight: 600; }
+  .iv-briefing-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
   .iv-rules-box {
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 14px 16px;
+    padding: 11px 14px;
   }
-  .iv-rules-box h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px; }
-  .iv-rules-box ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
-  .iv-brief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .iv-checkbox-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
-  .iv-brief-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-  .iv-record-btn.interrupt { background: #2563eb; color: #ffffff; }
+  .iv-rules-box h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 6px; }
+  .iv-rules-box ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.35; }
+  .iv-brief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .iv-checkbox-row { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+  .iv-brief-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+  .iv-preview-card {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .iv-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .iv-preview-video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: 220px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0e1420;
+    border: 1px solid var(--border);
+  }
+  #iv-preview-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  .iv-preview-mic-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  @media (max-width: 860px) {
+    .iv-brief-layout { grid-template-columns: 1fr; }
+    .iv-brief-grid { grid-template-columns: 1fr; }
+  }
+  .iv-record-btn.interrupt { background: var(--accent); color: var(--btn-primary-text); }
   .iv-handsfree-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
   .iv-mic-meter {
-    height: 6px;
+    height: 7px;
     border-radius: 999px;
     background: var(--bg-input);
     overflow: hidden;
@@ -1000,24 +1246,26 @@
   #iv-mic-fill {
     height: 100%;
     width: 0%;
-    background: #34d399;
+    background: var(--success);
     transition: width 0.06s linear;
   }
   .iv-record-btn {
     width: 100%;
-    padding: 12px 16px;
+    padding: 13px 16px;
     border-radius: 10px;
     border: none;
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
-    font-weight: 600;
-    font-size: 14px;
+    font-weight: 700;
+    font-size: 14.5px;
     cursor: pointer;
     font-family: inherit;
+    transition: background 0.15s, transform 0.12s;
   }
+  .iv-record-btn:hover:not(:disabled) { background: var(--btn-primary-hover); }
   .iv-record-btn.recording {
-    background: #ef4444;
-    color: #ffffff;
+    background: var(--danger);
+    color: #0E1420;
   }
   .iv-record-btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .iv-text-row { display: flex; gap: 8px; }
@@ -1031,6 +1279,11 @@
     font-family: inherit;
     font-size: 13px;
     outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .iv-text-row input:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
   .iv-feedback-card {
     display: none;
@@ -1050,23 +1303,80 @@
 
   #iv-report-panel {
     display: none;
-    max-width: 960px;
+    max-width: 980px;
     width: 100%;
     margin: 0 auto;
+    padding-bottom: 24px;
     flex-direction: column;
     gap: 16px;
   }
   .iv-report-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .iv-report-empty {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 540px;
+    margin: 32px auto;
+  }
+  .iv-report-empty h2 { font-size: 24px; }
+  .iv-report-empty p { font-size: 14px; color: var(--text-secondary); line-height: 1.55; max-width: 400px; }
   .iv-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .iv-stat-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-  .iv-stat-box .label { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
-  .iv-stat-box .val { font-size: 26px; font-weight: 700; margin-top: 4px; }
-  .iv-report-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .iv-report-card h3 { font-size: 14.5px; }
-  .iv-report-turn { padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
-  .iv-report-turn:first-of-type { border-top: none; padding-top: 0; }
-  .iv-proctor-log { padding-left: 18px; font-size: 13px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px; }
-  .iv-pill.rec { border-color: rgba(239, 68, 68, 0.7); color: #fca5a5; background: rgba(239, 68, 68, 0.16); display: none; }
+  .iv-stat-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 16px; }
+  .iv-stat-box .label { font-size: 11.5px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+  .iv-stat-box .val { font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--text-primary); }
+  .iv-stat-box .val.good { color: var(--success); }
+  .iv-stat-box .val.mid { color: var(--accent); }
+  .iv-stat-box .val.warn { color: var(--warning); }
+  .iv-report-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .iv-report-card h3 { font-size: 17px; }
+  .iv-report-turn {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .iv-report-turn-q { font-family: var(--font-serif); font-size: 16px; color: var(--text-primary); }
+  .iv-turn-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .iv-turn-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .iv-turn-box-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+  }
+  .iv-turn-box.good .iv-turn-box-label { color: var(--success); }
+  .iv-turn-box.missing .iv-turn-box-label { color: var(--warning); }
+  .iv-turn-box.better .iv-turn-box-label { color: var(--accent); }
+  .iv-proctor-log { list-style: none; padding-left: 0; font-size: 13.5px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 8px; }
+  .iv-proctor-log li {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .iv-pill.rec { border-color: rgba(240, 106, 106, 0.7); color: #ffd5d5; background: var(--danger-soft); display: none; }
   .iv-record-toggle-box {
     display: flex;
     align-items: center;
@@ -1088,11 +1398,13 @@
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s;
   }
+  .iv-record-toggle-btn:hover { background: var(--bg-hover); }
   .iv-record-toggle-btn.active {
-    background: rgba(239, 68, 68, 0.22);
-    border-color: #ef4444;
-    color: #fecaca;
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: #ffd5d5;
   }
 
   /* --- Account Records View (#view-records) --- */
@@ -1136,8 +1448,246 @@
   .rec-card-meta { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
   .rec-card-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 
+  /* --- Home Dashboard View (#view-home) --- */
+  #view-home {
+    flex: 1;
+    min-height: 0;
+    padding: 24px;
+    overflow-y: auto;
+    display: none;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .home-wrap {
+    max-width: 980px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .home-hero-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow-card);
+  }
+  .home-target-meta { display: flex; flex-direction: column; gap: 8px; min-width: 240px; flex: 1; }
+  .home-kicker { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+  .home-target-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .home-target-line h2 { font-size: 23px; font-weight: 600; }
+  .home-status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); }
+  .home-status-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+  }
+  .home-status-pill.ok { color: var(--success); border-color: rgba(60, 201, 142, 0.45); background: var(--success-soft); }
+  .home-status-pill.missing { color: var(--warning); border-color: rgba(245, 184, 65, 0.45); background: var(--warning-soft); }
+  .home-hero-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .home-mock-cta {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border: none;
+    border-radius: 12px;
+    padding: 15px 26px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+  }
+  .home-mock-cta:hover { background: var(--btn-primary-hover); }
+  .home-mock-cta:active { transform: translateY(1px); }
+  .home-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .home-action-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s, transform 0.12s;
+  }
+  .home-action-card:hover {
+    border-color: var(--accent);
+    background: var(--bg-surface);
+    transform: translateY(-1px);
+  }
+  .home-action-card h3 { font-size: 17px; color: var(--text-primary); }
+  .home-action-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+  .home-past-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .home-past-list { display: flex; flex-direction: column; gap: 8px; }
+  .home-past-row {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .home-past-row:hover { border-color: var(--accent); background: var(--bg-surface); }
+
+  /* --- Chat Enhancements: DSA Quick Chips, DSA Card & Empty State --- */
+  .dsa-quick-bar {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .dsa-chip-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dsa-chip-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-right: 2px; }
+  .dsa-chip {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .dsa-chip:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
+  .dsa-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text-primary); font-weight: 600; }
+
+  .dsa-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 2px;
+  }
+  .dsa-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .dsa-card-title { font-family: var(--font-serif); font-size: 17px; font-weight: 600; color: var(--text-primary); }
+  .dsa-card-body { font-size: 14.5px; line-height: 1.6; color: var(--text-primary); }
+  .dsa-section {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 13px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .dsa-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 5px;
+  }
+  .dsa-card-foot { display: flex; justify-content: flex-end; gap: 8px; }
+  .dsa-hint-btn {
+    background: var(--accent-soft);
+    border: 1px solid rgba(91, 140, 255, 0.45);
+    color: var(--text-primary);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s;
+  }
+  .dsa-hint-btn:hover:not(:disabled) { background: rgba(91, 140, 255, 0.28); }
+  .dsa-hint-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .chat-empty-state {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 24px;
+  }
+  .chat-empty-state h2 { font-size: 22px; }
+  .chat-empty-state p { font-size: 13.5px; color: var(--text-secondary); max-width: 460px; line-height: 1.5; }
+  .empty-prompts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .empty-prompt-btn {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .empty-prompt-btn:hover { border-color: var(--accent); background: var(--bg-surface); }
+
   @media (max-width: 900px) {
+    #view-interview { padding: 10px 12px; }
     .iv-room-stage { grid-template-columns: 1fr; }
+    #iv-avatar-canvas { height: 310px; }
+    .iv-question-box { font-size: 14.5px; }
+    #view-home { padding: 16px; }
+    .home-cards-grid, .empty-prompts-grid { grid-template-columns: 1fr; }
+    .home-hero-cta { width: 100%; align-items: stretch; }
+    .chat-scroll-area { padding-bottom: 185px; }
   }
 </style>
 </head>
@@ -1159,7 +1709,15 @@
       </button>
     </div>
 
-    <button class="btn-new-chat" id="btn-sidebar-new">
+    <button class="btn-new-chat" id="btn-sidebar-home" style="margin-bottom:4px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span>Home</span>
+    </button>
+
+    <button class="btn-new-chat" id="btn-sidebar-new" style="margin-top:0; margin-bottom:10px;">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -1253,6 +1811,56 @@
       </div>
     </section>
 
+    <!-- View 1.5: Home Dashboard (shown after login) -->
+    <section class="view-panel" id="view-home">
+      <div class="home-wrap">
+        <div class="home-hero-card">
+          <div class="home-target-meta">
+            <span class="home-kicker">Your Target Role</span>
+            <div class="home-target-line">
+              <h2 id="home-target-title">No target role set</h2>
+              <button type="button" class="btn-action-small" id="home-change-target-btn">Change</button>
+            </div>
+            <div class="home-status-row">
+              <span class="home-status-pill missing" id="home-resume-badge">Resume: Not uploaded</span>
+              <button type="button" class="btn-action-small" id="home-upload-resume-btn">Upload resume</button>
+            </div>
+          </div>
+          <div class="home-hero-cta">
+            <button type="button" class="home-mock-cta" id="home-start-mock-btn">Start mock interview</button>
+            <button type="button" class="btn-icon-ghost" id="home-open-records-btn">Saved video records →</button>
+          </div>
+        </div>
+
+        <div class="home-cards-grid">
+          <button type="button" class="home-action-card" id="home-card-dsa">
+            <h3>DSA practice</h3>
+            <p>Solve coding problems by topic and difficulty with hints when stuck.</p>
+          </button>
+          <button type="button" class="home-action-card" id="home-card-hr">
+            <h3>HR questions</h3>
+            <p>Practice behavioral STAR answers tailored to your background.</p>
+          </button>
+          <button type="button" class="home-action-card" id="home-card-company">
+            <h3>Company research</h3>
+            <p>Review interview stages, culture, and recent company highlights.</p>
+          </button>
+          <button type="button" class="home-action-card" id="home-card-resume">
+            <h3>Resume gaps</h3>
+            <p>Spot strengths, missing skills, and the best projects to highlight.</p>
+          </button>
+        </div>
+
+        <div class="home-past-card" id="home-past-section">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="font-size:18px;">Past interviews</h3>
+            <span style="font-size:12px; color:var(--text-secondary);">Click any session to open its scorecard</span>
+          </div>
+          <div class="home-past-list" id="home-past-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- View 2: Setup (New Interview Session) -->
     <section class="view-panel" id="view-setup">
       <div class="setup-container">
@@ -1329,6 +1937,20 @@
       </div>
 
       <div class="composer-fixed-bottom">
+        <div class="dsa-quick-bar" id="dsa-quick-bar">
+          <div class="dsa-chip-group" id="dsa-diff-chips">
+            <span class="dsa-chip-label">Level:</span>
+            <button type="button" class="dsa-chip" data-diff="easy">Easy</button>
+            <button type="button" class="dsa-chip active" data-diff="medium">Medium</button>
+            <button type="button" class="dsa-chip" data-diff="hard">Hard</button>
+          </div>
+          <div class="dsa-chip-group" id="dsa-topic-chips">
+            <span class="dsa-chip-label">DSA:</span>
+            <button type="button" class="dsa-chip" data-topic="arrays and hashing">Arrays &amp; Hashing</button>
+            <button type="button" class="dsa-chip" data-topic="trees and graphs">Trees &amp; Graphs</button>
+            <button type="button" class="dsa-chip" data-topic="dynamic programming">DP</button>
+          </div>
+        </div>
         <div class="chips-row" id="chips-container"></div>
         <div class="composer-capsule">
           <button type="button" class="composer-plus-btn" id="composer-plus" title="Add prompt suggestion">+</button>
@@ -1346,84 +1968,114 @@
 
     <!-- View 4: Live 3D Proctored Mock Interview -->
     <section class="view-panel" id="view-interview">
-      <!-- Pre-Interview Briefing & Level Selection -->
+      <!-- Pre-Interview Setup & Camera/Mic Preview -->
       <div class="iv-briefing-card" id="iv-briefing-panel">
-        <div>
-          <h2>Live 3D Proctored Mock Interview</h2>
-          <p class="iv-briefing-desc" style="margin-top:6px;">
-            Practice with a live 3D interviewer who walks through your introduction, field fundamentals, and resume projects in sequence — scoring answer accuracy, speaking confidence, pace, and proctored integrity.
-          </p>
-        </div>
+        <div class="iv-brief-layout">
+          <div class="iv-brief-col">
+            <div>
+              <h2>Mock Interview Setup</h2>
+              <p class="iv-briefing-desc" style="margin-top:4px;">
+                Check your camera and mic, choose your focus and level, and start when ready.
+              </p>
+            </div>
 
-        <div class="iv-rules-box">
-          <h4>Rules &amp; Constraints</h4>
-          <ul>
-            <li><strong>Camera Required:</strong> Keep your camera on with your face centered and clearly visible. Only one person may appear on camera.</li>
-            <li><strong>Tab &amp; Focus Integrity:</strong> Stay on this tab/window during the session — switching tabs, losing focus, or pasting lowers your Integrity Score.</li>
-            <li><strong>Voice &amp; Interruptions:</strong> Speak clearly for 1–2+ seconds per turn. You can interrupt or ask a clarifying question anytime using <em>Interrupt &amp; Speak</em>.</li>
-          </ul>
-        </div>
+            <div class="iv-rules-box">
+              <h4>Quick Rules</h4>
+              <ul>
+                <li>Keep your camera on with your face centered.</li>
+                <li>Stay on this tab — leaving over 3s lowers Integrity.</li>
+                <li>Speak clearly or tap Interrupt anytime to reply.</li>
+              </ul>
+            </div>
 
-        <div class="iv-brief-grid">
-          <div class="auth-field">
-            <label for="iv-brief-type">Interview Focus</label>
-            <select id="iv-brief-type" class="iv-select">
-              <option value="mixed">Mixed (Tech + Behavioral)</option>
-              <option value="technical">Technical &amp; System Design</option>
-              <option value="behavioral">Behavioral (STAR)</option>
-            </select>
+            <div class="iv-brief-grid">
+              <div class="auth-field">
+                <label for="iv-brief-type">Interview Focus</label>
+                <select id="iv-brief-type" class="iv-select">
+                  <option value="mixed">Mixed (Tech + Behavioral)</option>
+                  <option value="technical">Technical &amp; System Design</option>
+                  <option value="behavioral">Behavioral (STAR)</option>
+                </select>
+              </div>
+              <div class="auth-field">
+                <label for="iv-brief-difficulty">Difficulty Level</label>
+                <select id="iv-brief-difficulty" class="iv-select">
+                  <option value="easy">Beginner / Entry</option>
+                  <option value="medium" selected>Intermediate / Mid</option>
+                  <option value="hard">Senior / Hard</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="iv-record-toggle-box" style="padding:10px 12px;">
+              <div>
+                <div style="font-size:13px; font-weight:600; color:var(--text-primary);">Record Interview Video</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:1px;">Save webcam &amp; voice to account Records.</div>
+              </div>
+              <button type="button" class="iv-record-toggle-btn" id="iv-brief-record-btn">Record: OFF</button>
+            </div>
+
+            <label class="iv-checkbox-row">
+              <input type="checkbox" id="iv-brief-auto-interrupt">
+              <span>Auto-interrupt by voice (best with headphones)</span>
+            </label>
+
+            <div class="iv-brief-actions">
+              <button type="button" class="btn-auth-submit" id="iv-begin-btn" style="flex:1;">Start Interview</button>
+              <button type="button" class="btn-action-small" id="iv-brief-cancel-btn">Back</button>
+            </div>
           </div>
-          <div class="auth-field">
-            <label for="iv-brief-difficulty">Difficulty Level</label>
-            <select id="iv-brief-difficulty" class="iv-select">
-              <option value="easy">Beginner / Entry</option>
-              <option value="medium" selected>Intermediate / Mid</option>
-              <option value="hard">Senior / Hard</option>
-            </select>
+
+          <div class="iv-preview-card">
+            <div class="iv-preview-head">
+              <span>Camera &amp; Mic Check</span>
+              <button type="button" class="btn-action-small" id="iv-preview-retry-btn" style="padding:4px 9px; font-size:11.5px;">Retest</button>
+            </div>
+            <div class="iv-preview-video-wrap">
+              <video id="iv-preview-video" autoplay muted playsinline></video>
+              <div class="iv-cam-tag" id="iv-preview-cam-status">Checking camera...</div>
+            </div>
+            <div class="iv-preview-mic-row">
+              <div style="display:flex; justify-content:space-between;">
+                <span>Microphone level</span>
+                <span id="iv-preview-mic-label" style="color:var(--text-muted);">Speak to test</span>
+              </div>
+              <div class="iv-mic-meter">
+                <div id="iv-preview-mic-fill" style="height:100%; width:0%; background:var(--success); transition:width 0.06s linear;"></div>
+              </div>
+            </div>
           </div>
-        </div>
-
-        <div class="iv-record-toggle-box">
-          <div>
-            <div style="font-size:13.5px; font-weight:600; color:var(--text-primary);">Record Interview Video</div>
-            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Save webcam &amp; voice to your account Records so you can review your expressions.</div>
-          </div>
-          <button type="button" class="iv-record-toggle-btn" id="iv-brief-record-btn">Record: OFF</button>
-        </div>
-
-        <label class="iv-checkbox-row">
-          <input type="checkbox" id="iv-brief-auto-interrupt">
-          <span>Enable hands-free voice interruption (recommended with headphones)</span>
-        </label>
-
-        <div class="iv-brief-actions">
-          <button type="button" class="btn-auth-submit" id="iv-begin-btn" style="flex:1;">Begin Interview (Enable Camera &amp; Mic)</button>
-          <button type="button" class="btn-action-small" id="iv-brief-cancel-btn">Back to Coach Chat</button>
         </div>
       </div>
 
       <div class="iv-room-header" id="iv-room-header">
         <div class="iv-pills">
           <span class="iv-pill" id="iv-progress-pill">Q1 / 6</span>
+          <span class="iv-pill timer" id="iv-timer-pill">00:00</span>
           <span class="iv-pill" id="iv-difficulty-pill">MEDIUM</span>
           <span class="iv-pill rec" id="iv-rec-pill">● REC</span>
           <span class="iv-pill" id="iv-integrity-pill">Integrity: 100%</span>
           <span class="iv-proctor-status" id="iv-proctor-status">Initializing proctor...</span>
         </div>
-        <button type="button" class="btn-action-small" id="iv-finish-btn">End &amp; Score Interview</button>
+        <button type="button" class="iv-end-btn" id="iv-finish-btn">End</button>
       </div>
 
       <div class="iv-proctor-warning" id="iv-proctor-warning"></div>
       <div class="iv-error-banner" id="iv-error-banner"></div>
 
       <div class="iv-room-stage" id="iv-room-stage">
-        <div class="iv-stage-card">
-          <div id="iv-avatar-canvas"></div>
-          <div class="iv-avatar-bar">
-            <span id="iv-avatar-status">Preparing interviewer...</span>
-            <button type="button" class="btn-action-small" id="iv-replay-btn">Replay Question</button>
+        <div class="iv-stage-card" style="padding:12px;">
+          <div class="iv-hero-stage">
+            <div id="iv-avatar-canvas"></div>
+            <div class="iv-hero-top">
+              <span class="iv-avatar-status-pill" id="iv-avatar-status">Preparing interviewer...</span>
+              <button type="button" class="btn-action-small" id="iv-replay-btn">Replay Question</button>
+            </div>
+            <div class="iv-question-overlay">
+              <div class="iv-question-label">Current Question</div>
+              <div class="iv-question-box" id="iv-question-text">Connecting to your AI interviewer...</div>
+            </div>
           </div>
-          <div class="iv-question-box" id="iv-question-text">Connecting to your AI interviewer...</div>
           <div class="iv-feedback-card" id="iv-feedback-card"></div>
         </div>
 
@@ -1435,14 +2087,23 @@
           <div class="iv-mic-meter" title="Microphone level">
             <div id="iv-mic-fill"></div>
           </div>
+          <button type="button" class="iv-record-btn" id="iv-record-btn">Start answering</button>
+          <div class="iv-text-row">
+            <input id="iv-text-input" type="text" placeholder="Type your answer or ask to clarify...">
+            <button type="button" class="btn-action-small primary" id="iv-text-send-btn">Send</button>
+          </div>
           <label class="iv-handsfree-row">
             <span>Auto-interrupt on voice (headphones)</span>
             <input type="checkbox" id="iv-live-auto-interrupt">
           </label>
-          <button type="button" class="iv-record-btn" id="iv-record-btn">Start Speaking</button>
-          <div class="iv-text-row">
-            <input id="iv-text-input" type="text" placeholder="Or ask a clarifying question / type answer...">
-            <button type="button" class="btn-action-small" id="iv-text-send-btn">Send</button>
+          <div class="iv-transcript-card">
+            <div class="iv-transcript-head">
+              <span>Live Transcript</span>
+              <span id="iv-transcript-count" style="color:var(--text-muted); font-weight:500;">0 turns</span>
+            </div>
+            <div class="iv-transcript-list" id="iv-transcript-list">
+              <div style="color:var(--text-muted); font-size:12.5px;">Your answers and interviewer replies will appear here live.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -1510,6 +2171,7 @@
   const sidebar = document.getElementById("sidebar");
   const sidebarToggleBtn = document.getElementById("sidebar-toggle");
   const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
+  const btnSidebarHome = document.getElementById("btn-sidebar-home");
   const btnSidebarNew = document.getElementById("btn-sidebar-new");
   const btnSidebarRecords = document.getElementById("btn-sidebar-records");
   const sidebarBrandBtn = document.getElementById("sidebar-brand-btn");
@@ -1527,10 +2189,29 @@
   const topDeleteChatBtn = document.getElementById("top-delete-chat-btn");
 
   const viewAuth = document.getElementById("view-auth");
+  const viewHome = document.getElementById("view-home");
   const viewSetup = document.getElementById("view-setup");
   const viewChat = document.getElementById("view-chat");
   const viewInterview = document.getElementById("view-interview");
   const viewRecords = document.getElementById("view-records");
+
+  const homeTargetTitle = document.getElementById("home-target-title");
+  const homeChangeTargetBtn = document.getElementById("home-change-target-btn");
+  const homeResumeBadge = document.getElementById("home-resume-badge");
+  const homeUploadResumeBtn = document.getElementById("home-upload-resume-btn");
+  const homeStartMockBtn = document.getElementById("home-start-mock-btn");
+  const homeOpenRecordsBtn = document.getElementById("home-open-records-btn");
+  const homeCardDsa = document.getElementById("home-card-dsa");
+  const homeCardHr = document.getElementById("home-card-hr");
+  const homeCardCompany = document.getElementById("home-card-company");
+  const homeCardResume = document.getElementById("home-card-resume");
+  const homePastSection = document.getElementById("home-past-section");
+  const homePastList = document.getElementById("home-past-list");
+
+  const dsaDiffChips = document.getElementById("dsa-diff-chips");
+  const dsaTopicChips = document.getElementById("dsa-topic-chips");
+  let selectedDsaDiff = "medium";
+  let activeCanContinue = false;
 
   const modeChatBtn = document.getElementById("mode-chat-btn");
   const modeInterviewBtn = document.getElementById("mode-interview-btn");
@@ -1601,6 +2282,10 @@
   });
 
   // Navigation
+  btnSidebarHome.addEventListener("click", () => {
+    if (window.innerWidth <= 768) sidebar.classList.remove("open");
+    showView("home");
+  });
   btnSidebarNew.addEventListener("click", () => {
     if (window.innerWidth <= 768) sidebar.classList.remove("open");
     clearChatUI();
@@ -1613,8 +2298,92 @@
   sidebarBrandBtn.addEventListener("click", (e) => {
     e.preventDefault();
     if (window.innerWidth <= 768) sidebar.classList.remove("open");
+    showView("home");
+  });
+
+  // Home screen actions
+  function getActiveSessionObj() {
+    if (threadId && sessionsCache.some((s) => s.id === threadId)) {
+      return sessionsCache.find((s) => s.id === threadId);
+    }
+    const saved = localStorage.getItem(ACTIVE_THREAD_KEY);
+    if (saved && sessionsCache.some((s) => s.id === saved)) {
+      return sessionsCache.find((s) => s.id === saved);
+    }
+    return sessionsCache[0] || null;
+  }
+
+  function parseRoleAndCompany(title) {
+    if (!title || !title.includes(" @ ")) return { role: "", company: "" };
+    const [r, c] = title.split(" @ ", 2);
+    return { role: r.trim(), company: c.trim() };
+  }
+
+  function openSetupPrefilled(notice = "") {
+    const active = getActiveSessionObj();
+    const parsed = parseRoleAndCompany(active?.title || "");
     clearChatUI();
+    if (parsed.company) companyInput.value = parsed.company;
+    if (parsed.role) roleInput.value = parsed.role;
     showView("setup");
+    if (notice) showError(setupError, notice);
+  }
+
+  homeChangeTargetBtn.addEventListener("click", () => openSetupPrefilled());
+  homeUploadResumeBtn.addEventListener("click", () => openSetupPrefilled());
+  homeOpenRecordsBtn.addEventListener("click", () => window.openRecordsView?.());
+
+  homeStartMockBtn.addEventListener("click", async () => {
+    const active = getActiveSessionObj();
+    if (!active) {
+      openSetupPrefilled("Set your target company, role, and upload your resume first to start a mock interview.");
+      return;
+    }
+    threadId = active.id;
+    localStorage.setItem(ACTIVE_THREAD_KEY, threadId);
+    localStorage.setItem(ACTIVE_TITLE_KEY, active.title);
+    if (!activeCanContinue) {
+      openSetupPrefilled("Please upload your resume for this session before starting a mock interview.");
+      return;
+    }
+    window.openMockInterviewBriefing?.(threadId, "mixed", "medium");
+  });
+
+  async function launchPracticeFromHome(kind) {
+    const active = getActiveSessionObj();
+    if (!active || !activeCanContinue) {
+      openSetupPrefilled("Enter your target company, role, and upload your resume to start practicing.");
+      return;
+    }
+    await openSessionById(active.id, active.title);
+    if (kind === "dsa") {
+      inputEl.focus();
+      document.getElementById("dsa-quick-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (kind === "hr") {
+      sendMessage("Give me a behavioral HR question on teamwork or ownership");
+    } else if (kind === "company") {
+      sendMessage("Tell me about the company's interview process, culture, and recent news");
+    } else if (kind === "resume") {
+      sendMessage("Based on my resume, what strengths and gaps should I brush up on for this role?");
+    }
+  }
+
+  homeCardDsa.addEventListener("click", () => launchPracticeFromHome("dsa"));
+  homeCardHr.addEventListener("click", () => launchPracticeFromHome("hr"));
+  homeCardCompany.addEventListener("click", () => launchPracticeFromHome("company"));
+  homeCardResume.addEventListener("click", () => launchPracticeFromHome("resume"));
+
+  // DSA quick chips in Chat
+  dsaDiffChips?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".dsa-chip[data-diff]");
+    if (!btn) return;
+    selectedDsaDiff = btn.dataset.diff;
+    dsaDiffChips.querySelectorAll(".dsa-chip").forEach((c) => c.classList.toggle("active", c === btn));
+  });
+  dsaTopicChips?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".dsa-chip[data-topic]");
+    if (!btn) return;
+    sendMessage(`Give me a ${selectedDsaDiff} DSA question on ${btn.dataset.topic}`);
   });
 
   logoutBtn.addEventListener("click", logout);
@@ -1696,6 +2465,7 @@
       window.closeRecordsPlayer?.();
     }
     viewAuth.style.display = view === "auth" ? "flex" : "none";
+    viewHome.style.display = view === "home" ? "flex" : "none";
     viewSetup.style.display = view === "setup" ? "flex" : "none";
     viewChat.style.display = view === "chat" ? "flex" : "none";
     viewInterview.style.display = view === "interview" ? "flex" : "none";
@@ -1708,10 +2478,16 @@
       topAuthBrand.style.display = "flex";
       topSessionWrap.style.display = "none";
       topActions.style.display = "none";
+    } else if (view === "home") {
+      topAuthBrand.style.display = "none";
+      topSessionWrap.style.display = "flex";
+      topTitle.textContent = "Home";
+      topActions.style.display = "none";
+      refreshHomeView();
     } else if (view === "setup") {
       topAuthBrand.style.display = "none";
       topSessionWrap.style.display = "flex";
-      topTitle.textContent = "AI Prep Coach";
+      topTitle.textContent = "New Practice Session";
       topActions.style.display = "none";
     } else if (view === "chat") {
       topAuthBrand.style.display = "none";
@@ -1900,21 +2676,110 @@
     el.style.display = "block";
   }
 
+  async function refreshHomeView() {
+    const active = getActiveSessionObj();
+    if (!active) {
+      activeCanContinue = false;
+      homeTargetTitle.textContent = "No target role set";
+      homeResumeBadge.textContent = "Resume: Not uploaded";
+      homeResumeBadge.className = "home-status-pill missing";
+      homeUploadResumeBtn.textContent = "Upload resume";
+      homePastSection.style.display = "none";
+      homePastList.innerHTML = "";
+      return;
+    }
+
+    threadId = active.id;
+    homeTargetTitle.textContent = active.title || "Practice Session";
+    try {
+      const stRes = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(active.id)}/status`);
+      if (stRes.ok) {
+        const st = await stRes.json();
+        activeCanContinue = Boolean(st.can_continue);
+      } else {
+        activeCanContinue = false;
+      }
+    } catch (_) {
+      activeCanContinue = false;
+    }
+
+    if (activeCanContinue) {
+      homeResumeBadge.textContent = "Resume: Ready";
+      homeResumeBadge.className = "home-status-pill ok";
+      homeUploadResumeBtn.textContent = "Upload new";
+    } else {
+      homeResumeBadge.textContent = "Resume: Not uploaded";
+      homeResumeBadge.className = "home-status-pill missing";
+      homeUploadResumeBtn.textContent = "Upload resume";
+    }
+
+    // Load saved mock interviews across up to 5 recent sessions (never show fake items)
+    try {
+      const recentSubset = sessionsCache.slice(0, 5);
+      const lists = await Promise.all(
+        recentSubset.map(async (s) => {
+          const r = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(s.id)}/interviews`);
+          if (!r.ok) return [];
+          const items = await r.json();
+          return items.map((it) => ({ ...it, sessionTitle: s.title }));
+        })
+      );
+      const allPast = lists
+        .flat()
+        .filter((it) => it.status === "completed" || it.overall_score !== null)
+        .sort((a, b) => new Date(b.started_at || 0) - new Date(a.started_at || 0))
+        .slice(0, 6);
+
+      if (!allPast.length) {
+        homePastSection.style.display = "none";
+        homePastList.innerHTML = "";
+        return;
+      }
+
+      homePastList.innerHTML = "";
+      allPast.forEach((it) => {
+        const dims = [
+          ["Correctness", it.correctness_score],
+          ["Confidence", it.confidence_score],
+          ["Communication", it.communication_score],
+          ["Integrity", it.integrity_score],
+        ].filter((pair) => pair[1] !== null && pair[1] !== undefined);
+        dims.sort((a, b) => a[1] - b[1]);
+        const weakText = dims.length ? `Weakest: ${dims[0][0]} (${dims[0][1]}%)` : "No answers scored";
+        const scoreText = it.overall_score !== null && it.overall_score !== undefined ? `${it.overall_score}%` : "No score";
+        const dateStr = it.started_at ? new Date(it.started_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+
+        const row = document.createElement("div");
+        row.className = "home-past-row";
+        row.innerHTML = `
+          <div>
+            <div style="font-size:13.5px; font-weight:600; color:var(--text-primary);">${escapeHtml(it.sessionTitle || it.interview_type.toUpperCase())}</div>
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">${escapeHtml(dateStr)} • ${escapeHtml(it.interview_type.toUpperCase())} • ${escapeHtml(weakText)}</div>
+          </div>
+          <span class="home-status-pill ${it.overall_score >= 70 ? "ok" : ""}">${escapeHtml(scoreText)}</span>
+        `;
+        row.addEventListener("click", () => window.openSavedReportById?.(it.id));
+        homePastList.appendChild(row);
+      });
+      homePastSection.style.display = "flex";
+    } catch (_) {
+      homePastSection.style.display = "none";
+    }
+  }
+
   async function enterApp() {
     userAvatar.textContent = userEmail ? userEmail[0].toUpperCase() : "U";
     userEmailLabel.textContent = userEmail || "Account";
     await loadSidebarSessions();
 
-    // Check if there was an active session to restore
     const savedThread = localStorage.getItem(ACTIVE_THREAD_KEY);
-    const savedTitle = localStorage.getItem(ACTIVE_TITLE_KEY);
-    if (savedThread && sessionsCache.some(s => s.id === savedThread)) {
-      openSessionById(savedThread, savedTitle || "AI Prep Coach");
+    if (savedThread && sessionsCache.some((s) => s.id === savedThread)) {
+      threadId = savedThread;
     } else if (sessionsCache.length > 0) {
-      openSessionById(sessionsCache[0].id, sessionsCache[0].title);
-    } else {
-      showView("setup");
+      threadId = sessionsCache[0].id;
     }
+    renderSidebarRecents();
+    showView("home");
   }
 
   function forceLogin(msg) {
@@ -1996,8 +2861,7 @@
 
       messagesContainer.innerHTML = "";
       if (msgs.length === 0) {
-        addMessage("ai", "Session reopened! Ask for a calibrated DSA question, behavioral prompt, or resume check.");
-        renderChips();
+        renderChatEmptyState(title);
       } else {
         msgs.forEach((m) => addMessage(m.role === "user" ? "user" : "ai", m.content, { agent: m.agent }));
       }
@@ -2058,12 +2922,12 @@
 
       clearChatUI();
       threadId = data.thread_id;
+      activeCanContinue = true;
       topTitle.textContent = title;
       topActions.style.display = "flex";
       topDeleteResumeBtn.style.display = "inline-block";
 
-      addMessage("ai", "I'm your interview coach. Ask me for a calibrated DSA question, a behavioral prompt, company interview intel, or resume feedback.");
-      renderChips();
+      renderChatEmptyState(title);
 
       // Refresh recents
       await loadSidebarSessions();
@@ -2101,6 +2965,7 @@
     resumeInput.value = "";
     resumeLabel.textContent = "Upload text-based PDF (max 5 MB)";
     resumeLabel.style.color = "var(--text-secondary)";
+    setupError.style.display = "none";
     topActions.style.display = "none";
   }
 
@@ -2112,6 +2977,7 @@
       const res = await authFetch(`${API_BASE}/session/${encodeURIComponent(threadId)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await readError(res, "Couldn't delete resume."));
       topDeleteResumeBtn.style.display = "none";
+      activeCanContinue = false;
       inputEl.disabled = true;
       sendBtn.disabled = true;
       addMessage("ai", "Resume data deleted. This chat is now read-only.", { isSystem: true });
@@ -2131,7 +2997,7 @@
       localStorage.removeItem(ACTIVE_TITLE_KEY);
       clearChatUI();
       await loadSidebarSessions();
-      showView("setup");
+      showView("home");
     } catch (err) {
       alert(err.message);
     }
@@ -2242,7 +3108,61 @@
     return row;
   }
 
+  function renderChatEmptyState(sessionTitle = "") {
+    messagesContainer.innerHTML = "";
+    const heading = sessionTitle ? `Ready to practice: ${sessionTitle}` : "Ready to practice";
+    const card = document.createElement("div");
+    card.className = "chat-empty-state";
+    card.id = "chat-empty-state";
+    card.innerHTML = `
+      <h2>${escapeHtml(heading)}</h2>
+      <p>Choose a topic chip below or click a starter prompt to begin your coaching session.</p>
+      <div class="empty-prompts-grid">
+        <button type="button" class="empty-prompt-btn" data-prompt="Give me a medium DSA question on arrays and hashing">Practice a medium Arrays &amp; Hashing problem</button>
+        <button type="button" class="empty-prompt-btn" data-prompt="Give me a behavioral HR question on teamwork or ownership">Practice a STAR behavioral question</button>
+        <button type="button" class="empty-prompt-btn" data-prompt="Tell me about the company's interview process, culture, and recent news">Research company process &amp; culture</button>
+        <button type="button" class="empty-prompt-btn" data-prompt="Based on my resume, what strengths and gaps should I brush up on for this role?">Check resume gaps &amp; projects to highlight</button>
+      </div>
+    `;
+    card.querySelectorAll(".empty-prompt-btn").forEach((btn) => {
+      btn.addEventListener("click", () => sendMessage(btn.dataset.prompt));
+    });
+    messagesContainer.appendChild(card);
+  }
+
+  function parseDsaQuestion(rawText) {
+    const raw = String(rawText || "").trim();
+    const exMatch = raw.match(/(?:^|\n)\s*(?:\*\*)?Examples?:?(?:\*\*)?\s*\n?/i);
+    const conMatch = raw.match(/(?:^|\n)\s*(?:\*\*)?Constraints?:?(?:\*\*)?\s*\n?/i);
+    const exIdx = exMatch ? exMatch.index : -1;
+    const conIdx = conMatch ? conMatch.index : -1;
+
+    if (exIdx === -1 && conIdx === -1) {
+      return { statement: raw, examples: "", constraints: "" };
+    }
+
+    let statementEnd = raw.length;
+    if (exIdx !== -1) statementEnd = Math.min(statementEnd, exIdx);
+    if (conIdx !== -1) statementEnd = Math.min(statementEnd, conIdx);
+    const statement = raw.slice(0, statementEnd).trim();
+
+    let examples = "";
+    let constraints = "";
+    if (exIdx !== -1) {
+      const exStart = exIdx + exMatch[0].length;
+      const exEnd = conIdx > exIdx ? conIdx : raw.length;
+      examples = raw.slice(exStart, exEnd).trim();
+    }
+    if (conIdx !== -1) {
+      const conStart = conIdx + conMatch[0].length;
+      const conEnd = exIdx > conIdx ? exIdx : raw.length;
+      constraints = raw.slice(conStart, conEnd).trim();
+    }
+    return { statement, examples, constraints };
+  }
+
   function addMessage(role, text, opts = {}) {
+    document.getElementById("chat-empty-state")?.remove();
     const row = document.createElement("div");
     row.className = `message-row ${role}`;
 
@@ -2271,14 +3191,43 @@
       `;
     }
 
+    let contentHtml = "";
+    if (role === "ai" && opts.agent === "dsa") {
+      const parsed = parseDsaQuestion(text);
+      contentHtml = `
+        <div class="dsa-card">
+          <div class="dsa-card-head">
+            <span class="dsa-card-title">DSA Challenge</span>
+          </div>
+          <div class="dsa-card-body">${renderMarkdownLite(parsed.statement || text)}</div>
+          ${parsed.examples ? `<div class="dsa-section"><div class="dsa-section-label">Examples</div>${renderMarkdownLite(parsed.examples)}</div>` : ""}
+          ${parsed.constraints ? `<div class="dsa-section"><div class="dsa-section-label">Constraints</div>${renderMarkdownLite(parsed.constraints)}</div>` : ""}
+          <div class="dsa-card-foot">
+            <button type="button" class="dsa-hint-btn">Hint</button>
+          </div>
+        </div>
+      `;
+    } else {
+      contentHtml = `<div class="msg-bubble ${opts.isError ? "error" : ""}">${role === "ai" ? renderMarkdownLite(text) : escapeHtml(text)}</div>`;
+    }
+
     row.innerHTML = `
       ${avatarHtml}
       <div class="msg-body">
         ${tagHtml}
-        <div class="msg-bubble ${opts.isError ? "error" : ""}">${role === "ai" ? renderMarkdownLite(text) : escapeHtml(text)}</div>
+        ${contentHtml}
         ${actionsHtml}
       </div>
     `;
+
+    const hintBtn = row.querySelector(".dsa-hint-btn");
+    if (hintBtn) {
+      hintBtn.addEventListener("click", () => {
+        hintBtn.disabled = true;
+        hintBtn.textContent = "Hint requested";
+        sendMessage("Give me a progressive hint for the DSA question you just asked without spoiling the full solution.");
+      });
+    }
 
     const copyBtn = row.querySelector(".copy-btn");
     if (copyBtn) {

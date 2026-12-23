@@ -33,7 +33,7 @@ export class InterviewerAvatar3D {
     const h = Math.max(this.container.clientHeight, 260);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x16181e);
+    this.scene.background = new THREE.Color(0x161b26);
 
     // 3/4 elevated office angle matching reference composition with full headroom & desk view
     this.camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 50);
@@ -447,7 +447,7 @@ export class InterviewerAvatar3D {
       const ctx = this.fallbackCanvas.getContext("2d");
       const { width, height } = this.fallbackCanvas;
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = "#16181e";
+      ctx.fillStyle = "#161B26";
       ctx.fillRect(0, 0, width, height);
 
       const cx = width / 2;
@@ -456,11 +456,11 @@ export class InterviewerAvatar3D {
 
       ctx.beginPath();
       ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = this.state === "listening" ? "#10b981" : this.state === "thinking" ? "#a855f7" : "#60a5fa";
+      ctx.strokeStyle = this.state === "listening" ? "#3CC98E" : this.state === "thinking" ? "#9AA5B8" : "#5B8CFF";
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      ctx.fillStyle = "#e4e4e7";
+      ctx.fillStyle = "#EEF1F6";
       ctx.font = "600 14px Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(this.state.toUpperCase(), cx, cy + 5);

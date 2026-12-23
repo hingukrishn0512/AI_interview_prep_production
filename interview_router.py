@@ -484,7 +484,7 @@ async def submit_interview_answer(
         turn_row.correctness_score = eval_res["correctness_score"]
         turn_row.confidence_score = metrics["confidence_score"]
         turn_row.communication_score = eval_res["communication_score"]
-        turn_row.feedback_text = eval_res["feedback"]
+        turn_row.feedback_text = eval_res.get("feedback_payload") or eval_res["feedback"]
 
         next_turn_index = active_turn_index
         if not eval_res["should_end"]:

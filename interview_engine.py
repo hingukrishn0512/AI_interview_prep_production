@@ -416,7 +416,10 @@ Analyze what the candidate said and respond ONLY with a single JSON object (no m
   "is_clarification": <true ONLY if the candidate asked a clarifying question / asked to repeat / hasn't attempted the answer yet; false if they gave an answer>,
   "correctness_score": <integer 0-100 evaluating relevance, technical/behavioral accuracy, and depth, or null if is_clarification is true>,
   "communication_score": <integer 0-100 evaluating clarity, structure, and conciseness>,
-  "feedback": "<1-2 crisp sentences of written coaching feedback on what was strong and what was missing or could be sharper>",
+  "feedback": "<1 crisp sentence summarizing overall turn performance>",
+  "what_was_good": "<1-2 concise sentences highlighting what the candidate answered well>",
+  "what_was_missing": "<1-2 concise sentences on missing depth, edge cases, structure, or metrics>",
+  "better_answer": "<2-3 sentence example of a stronger, crisp answer grounded in their role/resume>",
   "spoken_reply": "<2-3 sentences of natural spoken English to be read aloud by the 3D interviewer. Follow the CURRENT STAGE instructions above. Sound like a real human in conversation — no markdown, no bullets, no labels, under 75 words.>"
 }}"""
 
@@ -430,6 +433,9 @@ Analyze what the candidate said and respond ONLY with a single JSON object (no m
             "correctness_score": 68,
             "communication_score": speech_metrics.get("communication_score", 70),
             "feedback": "Good explanation; try adding concrete metrics, maintenance details, and edge-case handling.",
+            "what_was_good": "You gave a clear, direct response to the question.",
+            "what_was_missing": "Concrete metrics, trade-offs, and edge-case handling could be more specific.",
+            "better_answer": "Anchor your answer with one specific architecture choice, explain why you chose it over alternatives, and finish with a measurable outcome.",
             "spoken_reply": (
                 "Thank you for walking me through your background and projects today. That wraps up our practice interview, and your scorecard is ready."
                 if is_final_turn
@@ -448,15 +454,43 @@ Analyze what the candidate said and respond ONLY with a single JSON object (no m
         blended_comm = det_comm
 
     should_end = (not is_clarification) and is_final_turn
+    feedback_str = str(parsed.get("feedback") or "").strip()
+    good_str = str(parsed.get("what_was_good") or "").strip()
+    missing_str = str(parsed.get("what_was_missing") or "").strip()
+    better_str = str(parsed.get("better_answer") or "").strip()
+    feedback_payload = json.dumps(
+        {
+            "summary": feedback_str,
+            "what_was_good": good_str,
+            "what_was_missing": missing_str,
+            "better_answer": better_str,
+        },
+        ensure_ascii=False,
+    )
 
     return {
         "is_clarification": is_clarification,
         "correctness_score": corr,
         "communication_score": blended_comm,
-        "feedback": str(parsed.get("feedback") or "").strip(),
+        "feedback": feedback_str,
+        "feedback_payload": feedback_payload,
         "spoken_reply": re.sub(r"[`*_#]", "", str(parsed.get("spoken_reply") or "")).strip(),
         "should_end": should_end,
     }
+
+
+def _readable_turn_feedback(raw_feedback: str) -> str:
+    text = (raw_feedback or "").strip()
+    if text.startswith("{"):
+        try:
+            obj = json.loads(text)
+            parts = [obj.get("what_was_good"), obj.get("what_was_missing"), obj.get("summary")]
+            joined = " ".join(str(p).strip() for p in parts if p and str(p).strip())
+            if joined:
+                return joined
+        except Exception:
+            pass
+    return text
 
 
 def generate_final_summary(
@@ -476,7 +510,7 @@ def generate_final_summary(
         f"Answer: {t.get('transcript', '')[:400]}\n"
         f"Scores -> Correctness: {t.get('correctness_score')}, Confidence: {t.get('confidence_score')}, "
         f"WPM: {t.get('wpm')}, Fillers: {t.get('filler_count')}\n"
-        f"Feedback: {t.get('feedback_text', '')}"
+        f"Feedback: {_readable_turn_feedback(t.get('feedback_text', ''))}"
         for t in answered
     )
     event_summary = (

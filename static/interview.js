@@ -31,8 +31,46 @@ let micMeterRaf = null;
 let currentAudioEl = null;
 let currentSpeakCancel = null;
 let currentQuestionText = "";
+let roomTimerInterval = null;
+let roomStartedAtMs = 0;
+let transcriptTurns = 0;
+let previewStream = null;
+let previewAudioCtx = null;
+let previewAnalyser = null;
+let previewMicRaf = null;
 
 const el = (id) => document.getElementById(id);
+
+// Hide app sidebar & chrome only while actively inside the live interview room
+function setRoomFocusMode(active) {
+  const shell = document.querySelector(".app-shell");
+  if (shell) shell.classList.toggle("room-focus", Boolean(active));
+  if (active && avatar) {
+    requestAnimationFrame(() => avatar?.resize());
+  }
+}
+
+function startRoomTimer() {
+  stopRoomTimer();
+  roomStartedAtMs = Date.now();
+  const pill = el("iv-timer-pill");
+  const update = () => {
+    if (!pill) return;
+    const secs = Math.max(0, Math.floor((Date.now() - roomStartedAtMs) / 1000));
+    const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+    const ss = String(secs % 60).padStart(2, "0");
+    pill.textContent = `${mm}:${ss}`;
+  };
+  update();
+  roomTimerInterval = setInterval(update, 1000);
+}
+
+function stopRoomTimer() {
+  if (roomTimerInterval) {
+    clearInterval(roomTimerInterval);
+    roomTimerInterval = null;
+  }
+}
 
 function setInterviewerStatus(text, avatarState) {
   const statusEl = el("iv-avatar-status");
@@ -83,21 +121,21 @@ function setSpeakBtnMode(mode) {
   btn.classList.remove("recording", "interrupt");
   if (mode === "preparing") {
     btn.disabled = true;
-    btn.textContent = "Preparing...";
+    btn.innerHTML = `Starting...<span class="iv-record-btn-sub">Connecting camera &amp; interviewer</span>`;
   } else if (mode === "speaking") {
     btn.disabled = false;
-    btn.textContent = "Interrupt & Speak";
+    btn.innerHTML = `Speaking<span class="iv-record-btn-sub">Tap to interrupt &amp; answer</span>`;
     btn.classList.add("interrupt");
   } else if (mode === "recording") {
     btn.disabled = false;
-    btn.textContent = "Stop & Submit Answer";
+    btn.innerHTML = `Listening<span class="iv-record-btn-sub">Tap to stop &amp; submit</span>`;
     btn.classList.add("recording");
   } else if (mode === "analyzing") {
     btn.disabled = true;
-    btn.textContent = "Analyzing answer...";
+    btn.innerHTML = `Thinking<span class="iv-record-btn-sub">Analyzing your answer...</span>`;
   } else {
     btn.disabled = false;
-    btn.textContent = "Start Speaking";
+    btn.innerHTML = `Start answering<span class="iv-record-btn-sub">Tap to speak your answer</span>`;
   }
 }
 
@@ -137,7 +175,7 @@ async function speakText(text, epoch = interviewEpoch, inlineAudioB64 = null) {
 
   isAvatarSpeaking = true;
   setSpeakBtnMode("speaking");
-  setInterviewerStatus("Interviewer speaking... (click Interrupt & Speak anytime)", "speaking");
+  setInterviewerStatus("Speaking — tap button to interrupt", "speaking");
   const { authFetch, getApiBase } = bridge();
 
   try {
@@ -473,16 +511,46 @@ async function submitAnswerForm(form) {
   }
 }
 
+function appendTranscriptItem(kind, speaker, text, meta = "") {
+  const list = el("iv-transcript-list");
+  if (!list || !text) return;
+  const { escapeHtml } = bridge();
+  if (transcriptTurns === 0) list.innerHTML = "";
+  transcriptTurns += 1;
+  const countEl = el("iv-transcript-count");
+  if (countEl) countEl.textContent = `${transcriptTurns} ${transcriptTurns === 1 ? "entry" : "entries"}`;
+
+  const row = document.createElement("div");
+  row.className = `iv-tr-item ${kind}`;
+  row.innerHTML = `
+    <div><strong>${escapeHtml(speaker)}:</strong> ${escapeHtml(text)}</div>
+    ${meta ? `<div class="iv-tr-meta">${escapeHtml(meta)}</div>` : ""}
+  `;
+  list.appendChild(row);
+  list.scrollTop = list.scrollHeight;
+}
+
 function renderTurnFeedback(data) {
   const box = el("iv-feedback-card");
-  if (!box) return;
   const { escapeHtml } = bridge();
   const m = data.metrics || {};
 
+  // Update Live Transcript panel with candidate answer + interviewer reply
+  appendTranscriptItem(
+    "a",
+    "You",
+    data.transcript || "",
+    `Pace ${m.wpm || 0} WPM • Fillers ${m.filler_count ?? 0}${data.correctness_score !== null ? ` • Score ${data.correctness_score}%` : ""}`
+  );
+  if (data.spoken_reply) {
+    appendTranscriptItem("q", "Interviewer", data.spoken_reply);
+  }
+
+  if (!box) return;
   box.style.display = "block";
   box.innerHTML = `
     <div class="iv-fb-head">
-      <span>${data.is_clarification ? "Clarification Answered" : "Turn Evaluation"}</span>
+      <span>${data.is_clarification ? "Clarification Answered" : "Last Turn Evaluation"}</span>
       <div class="iv-fb-badges">
         ${data.correctness_score !== null ? `<span class="iv-score-chip">Correctness: ${data.correctness_score}%</span>` : ""}
         <span class="iv-score-chip">Confidence: ${data.confidence_score ?? "-"}%</span>
@@ -494,7 +562,6 @@ function renderTurnFeedback(data) {
       <span>Fillers: <strong>${m.filler_count ?? 0}</strong></span>
       <span>Long pauses: <strong>${m.pause_count ?? 0}</strong></span>
     </div>
-    <p class="iv-fb-transcript"><strong>You said:</strong> ${escapeHtml(data.transcript || "")}</p>
     <p class="iv-fb-note">${escapeHtml(data.feedback || "")}</p>
   `;
 }
@@ -594,7 +661,7 @@ async function finishInterviewEarly() {
     isFinishing = false;
     if (finishBtn) {
       finishBtn.disabled = false;
-      finishBtn.textContent = "End & Score Interview";
+      finishBtn.textContent = "End";
     }
     bridge().showView("chat");
     return;
@@ -621,9 +688,48 @@ async function finishInterviewEarly() {
     isFinishing = false;
     if (finishBtn) {
       finishBtn.disabled = false;
-      finishBtn.textContent = "End & Score Interview";
+      finishBtn.textContent = "End";
     }
   }
+}
+
+function parseTurnFeedback(rawText) {
+  const txt = String(rawText || "").trim();
+  if (txt.startsWith("{")) {
+    try {
+      const obj = JSON.parse(txt);
+      return {
+        isStructured: true,
+        good: obj.what_was_good || "",
+        missing: obj.what_was_missing || "",
+        better: obj.better_answer || "",
+        summary: obj.summary || "",
+      };
+    } catch (_) {}
+  }
+  return { isStructured: false, summary: txt };
+}
+
+function formatProctorEventText(ev) {
+  const map = {
+    tab_switch: "You switched to another browser tab",
+    window_blur: "You clicked away from the interview window",
+    face_missing: "Your face was out of camera view",
+    multiple_faces: "More than one face was seen in the camera frame",
+    looking_away: "You looked away from the screen",
+    camera_off: "Your camera was turned off or disconnected",
+    paste_detected: "Text was pasted during the interview",
+  };
+  const base = map[ev.event_type] || ev.detail || "Focus notice";
+  const secs = ev.duration_ms ? ` (${Math.max(1, Math.round(ev.duration_ms / 1000))}s)` : "";
+  return `${base}${secs}`;
+}
+
+function scoreToneClass(score) {
+  if (score === null || score === undefined) return "";
+  if (score >= 75) return "good";
+  if (score >= 55) return "mid";
+  return "warn";
 }
 
 async function finishAndShowReport(report, completedInterviewId = null, preCollectedRec = null) {
@@ -631,6 +737,7 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
   activeInterviewId = null;
   const recData = preCollectedRec || (await stopAndCollectVideoRecording());
   await cleanupMedia();
+  setRoomFocusMode(false);
   const hdr = el("iv-room-header");
   if (hdr) hdr.style.display = "none";
   el("iv-proctor-warning").style.display = "none";
@@ -640,63 +747,111 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
   panel.style.display = "flex";
 
   const { escapeHtml } = bridge();
-  const turnsHtml = (report.turns || [])
-    .filter((t) => t.transcript)
-    .map(
-      (t) => `
-      <div class="iv-report-turn">
-        <div class="iv-report-turn-q"><strong>Q${t.turn_index}:</strong> ${escapeHtml(t.question_text)}</div>
-        <div class="iv-report-turn-a"><strong>Answer:</strong> ${escapeHtml(t.transcript)}</div>
-        <div class="iv-fb-metrics">
-          <span>Correctness: <strong>${t.correctness_score ?? "-"}%</strong></span>
-          <span>Confidence: <strong>${t.confidence_score ?? "-"}%</strong></span>
-          <span>WPM: <strong>${t.wpm ?? 0}</strong></span>
-          <span>Fillers: <strong>${t.filler_count ?? 0}</strong></span>
+  const answeredTurns = (report.turns || []).filter((t) => t.transcript);
+
+  if (answeredTurns.length === 0) {
+    panel.innerHTML = `
+      <div class="iv-report-empty">
+        <h2>You didn't answer any questions</h2>
+        <p>Answer at least one question in the interview room to unlock your scores, speaking analysis, and coaching tips.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
+          <button type="button" class="btn-action-small primary" id="iv-try-again-btn">Try again</button>
+          <button type="button" class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
+          <button type="button" class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
         </div>
-        <div class="iv-fb-note">${escapeHtml(t.feedback_text || "")}</div>
-      </div>`
-    )
-    .join("");
-
-  const eventsHtml =
-    (report.proctor_events || []).length > 0
-      ? report.proctor_events
-          .map((e) => `<li><strong>[${escapeHtml(e.severity.toUpperCase())}]</strong> ${escapeHtml(e.event_type)}: ${escapeHtml(e.detail || "")}</li>`)
-          .join("")
-      : "<li>No suspicious activity detected.</li>";
-
-  panel.innerHTML = `
-    <div class="iv-report-header">
-      <div>
-        <h2>Mock Interview Scorecard</h2>
-        <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} interview complete</p>
-      </div>
-      <div style="display:flex; gap:8px; align-items:center;">
         <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
-        <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
-        <button class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
       </div>
-    </div>
-    <div class="iv-report-grid">
-      <div class="iv-stat-box"><div class="label">Overall</div><div class="val">${report.overall_score ?? "-"}%</div></div>
-      <div class="iv-stat-box"><div class="label">Correctness</div><div class="val">${report.correctness_score ?? "-"}%</div></div>
-      <div class="iv-stat-box"><div class="label">Confidence</div><div class="val">${report.confidence_score ?? "-"}%</div></div>
-      <div class="iv-stat-box"><div class="label">Communication</div><div class="val">${report.communication_score ?? "-"}%</div></div>
-      <div class="iv-stat-box"><div class="label">Integrity</div><div class="val">${report.integrity_score ?? 100}%</div></div>
-    </div>
-    <div class="iv-report-card">
-      <h3>Panel Summary</h3>
-      <p style="white-space:pre-line; font-size:13.5px; color:var(--text-secondary); line-height:1.6;">${escapeHtml(report.summary_feedback || "")}</p>
-    </div>
-    <div class="iv-report-card">
-      <h3>Question-by-Question Breakdown</h3>
-      ${turnsHtml || "<p style='color:var(--text-muted); font-size:13px;'>No answered questions recorded.</p>"}
-    </div>
-    <div class="iv-report-card">
-      <h3>Camera & Proctoring Log</h3>
-      <ul class="iv-proctor-log">${eventsHtml}</ul>
-    </div>
-  `;
+    `;
+    el("iv-try-again-btn")?.addEventListener("click", () => {
+      openMockInterviewBriefing(
+        report.session_id || pendingSessionId || bridge().getThreadId(),
+        report.interview_type || "mixed",
+        report.difficulty || "medium"
+      );
+    });
+  } else {
+    const turnsHtml = answeredTurns
+      .map((t) => {
+        const fb = parseTurnFeedback(t.feedback_text);
+        const feedbackSection = fb.isStructured
+          ? `
+            <div class="iv-turn-detail-grid">
+              <div class="iv-turn-box good">
+                <div class="iv-turn-box-label">What was good</div>
+                <div>${escapeHtml(fb.good || "Clear response.")}</div>
+              </div>
+              <div class="iv-turn-box missing">
+                <div class="iv-turn-box-label">What was missing</div>
+                <div>${escapeHtml(fb.missing || "Nothing major noted.")}</div>
+              </div>
+              <div class="iv-turn-box better">
+                <div class="iv-turn-box-label">Better answer</div>
+                <div>${escapeHtml(fb.better || fb.summary || "")}</div>
+              </div>
+            </div>`
+          : `<div class="iv-fb-note">${escapeHtml(fb.summary || "")}</div>`;
+
+        return `
+        <div class="iv-report-turn">
+          <div class="iv-report-turn-q">Q${t.turn_index}: ${escapeHtml(t.question_text)}</div>
+          <div><strong style="color:var(--text-secondary);">My answer:</strong> ${escapeHtml(t.transcript)}</div>
+          <div class="iv-fb-metrics">
+            <span>Correctness: <strong>${t.correctness_score ?? "-"}%</strong></span>
+            <span>Confidence: <strong>${t.confidence_score ?? "-"}%</strong></span>
+            <span>WPM: <strong>${t.wpm ?? 0}</strong></span>
+            <span>Fillers: <strong>${t.filler_count ?? 0}</strong></span>
+          </div>
+          ${feedbackSection}
+        </div>`;
+      })
+      .join("");
+
+    const eventsHtml =
+      (report.proctor_events || []).length > 0
+        ? report.proctor_events.map((e) => `<li>${escapeHtml(formatProctorEventText(e))}</li>`).join("")
+        : "<li>No focus or camera issues detected during your interview.</li>";
+
+    panel.innerHTML = `
+      <div class="iv-report-header">
+        <div>
+          <h2>Mock Interview Scorecard</h2>
+          <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} interview complete</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
+          <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
+          <button class="btn-action-small primary" id="iv-try-again-btn">Practice Again</button>
+          <button class="btn-action-small" id="iv-back-chat-btn">Back to Coach Chat</button>
+        </div>
+      </div>
+      <div class="iv-report-grid">
+        <div class="iv-stat-box"><div class="label">Overall</div><div class="val ${scoreToneClass(report.overall_score)}">${report.overall_score ?? "-"}%</div></div>
+        <div class="iv-stat-box"><div class="label">Correctness</div><div class="val ${scoreToneClass(report.correctness_score)}">${report.correctness_score ?? "-"}%</div></div>
+        <div class="iv-stat-box"><div class="label">Confidence</div><div class="val ${scoreToneClass(report.confidence_score)}">${report.confidence_score ?? "-"}%</div></div>
+        <div class="iv-stat-box"><div class="label">Communication</div><div class="val ${scoreToneClass(report.communication_score)}">${report.communication_score ?? "-"}%</div></div>
+        <div class="iv-stat-box"><div class="label">Integrity</div><div class="val ${scoreToneClass(report.integrity_score ?? 100)}">${report.integrity_score ?? 100}%</div></div>
+      </div>
+      <div class="iv-report-card">
+        <h3>Panel Summary</h3>
+        <p style="white-space:pre-line; font-size:14px; color:var(--text-secondary); line-height:1.65;">${escapeHtml(report.summary_feedback || "")}</p>
+      </div>
+      <div class="iv-report-card">
+        <h3>Question-by-Question Breakdown</h3>
+        ${turnsHtml}
+      </div>
+      <div class="iv-report-card">
+        <h3>Focus &amp; Camera Notes</h3>
+        <ul class="iv-proctor-log">${eventsHtml}</ul>
+      </div>
+    `;
+    el("iv-try-again-btn")?.addEventListener("click", () => {
+      openMockInterviewBriefing(
+        report.session_id || pendingSessionId || bridge().getThreadId(),
+        report.interview_type || "mixed",
+        report.difficulty || "medium"
+      );
+    });
+  }
 
   el("iv-back-chat-btn")?.addEventListener("click", () => {
     bridge().showView("chat");
@@ -720,7 +875,94 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
   }
 }
 
+async function stopBriefingPreview() {
+  cancelAnimationFrame(previewMicRaf);
+  previewMicRaf = null;
+  previewAnalyser = null;
+  if (previewAudioCtx) {
+    try { await previewAudioCtx.close(); } catch (_) {}
+    previewAudioCtx = null;
+  }
+  if (previewStream) {
+    previewStream.getTracks().forEach((t) => t.stop());
+    previewStream = null;
+  }
+  const vid = el("iv-preview-video");
+  if (vid) vid.srcObject = null;
+  const fill = el("iv-preview-mic-fill");
+  if (fill) fill.style.width = "0%";
+}
+
+async function startBriefingPreview() {
+  await stopBriefingPreview();
+  const statusTag = el("iv-preview-cam-status");
+  const micLabel = el("iv-preview-mic-label");
+  const vid = el("iv-preview-video");
+  if (!navigator.mediaDevices?.getUserMedia) {
+    if (statusTag) {
+      statusTag.textContent = "Camera unavailable";
+      statusTag.className = "iv-cam-tag warn";
+    }
+    return;
+  }
+  if (statusTag) {
+    statusTag.textContent = "Requesting camera & mic...";
+    statusTag.className = "iv-cam-tag";
+  }
+  try {
+    previewStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 400 }, facingMode: "user" },
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+    if (vid) {
+      vid.srcObject = previewStream;
+      vid.muted = true;
+      vid.playsInline = true;
+      await vid.play().catch(() => {});
+    }
+    if (statusTag) {
+      statusTag.textContent = "Camera ready";
+      statusTag.className = "iv-cam-tag";
+    }
+    if (micLabel) micLabel.textContent = "Speak to test";
+
+    const audioTracks = previewStream.getAudioTracks();
+    if (audioTracks.length) {
+      previewAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = previewAudioCtx.createMediaStreamSource(previewStream);
+      previewAnalyser = previewAudioCtx.createAnalyser();
+      previewAnalyser.fftSize = 256;
+      src.connect(previewAnalyser);
+      const buf = new Uint8Array(previewAnalyser.fftSize);
+      const fill = el("iv-preview-mic-fill");
+      const tick = () => {
+        if (!previewAnalyser) return;
+        previewAnalyser.getByteTimeDomainData(buf);
+        let sq = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          sq += v * v;
+        }
+        const level = Math.min(1, Math.sqrt(sq / buf.length) * 4.8);
+        if (fill) fill.style.width = `${Math.round(level * 100)}%`;
+        if (micLabel && level > 0.12) micLabel.textContent = "Mic active ✓";
+        previewMicRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+  } catch (err) {
+    if (statusTag) {
+      statusTag.textContent = "Allow camera & mic permission";
+      statusTag.className = "iv-cam-tag danger";
+    }
+    if (micLabel) micLabel.textContent = "Permission needed";
+  }
+}
+
 async function cleanupMedia() {
+  await stopBriefingPreview();
+  stopRoomTimer();
+  setRoomFocusMode(false);
   cancelAnimationFrame(micMeterRaf);
   micAnalyser = null;
   isRecording = false;
@@ -786,6 +1028,7 @@ export async function openMockInterviewBriefing(
   if (el("iv-brief-difficulty")) el("iv-brief-difficulty").value = defaultDifficulty || "medium";
   if (el("iv-brief-auto-interrupt")) el("iv-brief-auto-interrupt").checked = autoInterruptEnabled;
   syncBriefRecordBtn();
+  startBriefingPreview();
 }
 
 function syncBriefRecordBtn() {
@@ -817,6 +1060,7 @@ export async function startMockInterview(
 
   activeAbortCtrl = new AbortController();
   showView("interview");
+  setRoomFocusMode(true);
   el("iv-briefing-panel").style.display = "none";
   const hdr = el("iv-room-header");
   if (hdr) hdr.style.display = "flex";
@@ -824,15 +1068,22 @@ export async function startMockInterview(
   el("iv-report-panel").style.display = "none";
   el("iv-feedback-card").style.display = "none";
   el("iv-proctor-warning").style.display = "none";
+  transcriptTurns = 0;
+  if (el("iv-transcript-count")) el("iv-transcript-count").textContent = "0 entries";
+  if (el("iv-transcript-list")) {
+    el("iv-transcript-list").innerHTML =
+      `<div style="color:var(--text-muted); font-size:12.5px;">Your answers and interviewer replies will appear here live.</div>`;
+  }
   showInterviewError("");
   setSpeakBtnMode("preparing");
   el("iv-text-send-btn").disabled = true;
   el("iv-finish-btn").disabled = false;
-  el("iv-finish-btn").textContent = "End & Score Interview";
+  el("iv-finish-btn").textContent = "End";
   el("iv-difficulty-pill").textContent = difficulty.toUpperCase();
   if (el("iv-live-auto-interrupt")) el("iv-live-auto-interrupt").checked = autoInterruptEnabled;
   updateCamTag("Initializing camera...", "ok");
   updateIntegrityBadge(100);
+  startRoomTimer();
 
   avatar = new InterviewerAvatar3D(el("iv-avatar-canvas"));
   proctor = new ProctorMonitor({
@@ -898,6 +1149,7 @@ export async function startMockInterview(
     activeInterviewId = data.interview_id;
     el("iv-progress-pill").textContent = `Q${data.turn_index} / ${data.max_turns}`;
     el("iv-text-send-btn").disabled = false;
+    appendTranscriptItem("q", "Interviewer", data.question_text);
     await speakText(data.question_text, myEpoch, data.audio_b64 || null);
   } catch (err) {
     if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
@@ -1033,7 +1285,23 @@ export async function openRecordsView() {
   await loadAccountRecords();
 }
 
+export async function openSavedReportById(interviewId) {
+  if (!interviewId) return;
+  const { authFetch, getApiBase, showView } = bridge();
+  try {
+    const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(interviewId)}/report`);
+    if (!res.ok) throw new Error("Couldn't load interview report.");
+    const report = await res.json();
+    showView("interview");
+    el("iv-briefing-panel").style.display = "none";
+    await finishAndShowReport(report, interviewId, null);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
 function bindInterviewControls() {
+  el("iv-preview-retry-btn")?.addEventListener("click", startBriefingPreview);
   el("iv-brief-record-btn")?.addEventListener("click", () => {
     recordVideoEnabled = !recordVideoEnabled;
     syncBriefRecordBtn();
@@ -1065,8 +1333,7 @@ function bindInterviewControls() {
   });
   el("records-refresh-btn")?.addEventListener("click", loadAccountRecords);
   el("records-back-btn")?.addEventListener("click", () => {
-    const tid = bridge().getThreadId();
-    bridge().showView(tid ? "chat" : "setup");
+    bridge().showView("home");
   });
   el("records-player-close")?.addEventListener("click", closeRecordsPlayer);
 }
@@ -1082,3 +1349,4 @@ window.startMockInterview = startMockInterview;
 window.cleanupMockInterview = cleanupMedia;
 window.openRecordsView = openRecordsView;
 window.closeRecordsPlayer = closeRecordsPlayer;
+window.openSavedReportById = openSavedReportById;

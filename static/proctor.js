@@ -19,27 +19,48 @@ export class ProctorMonitor {
     this.awayFrames = 0;
     this.checkTimer = null;
     this.flushTimer = null;
-    this.blurTimer = null;
+    this.focusLossTimer = null;
+    this.focusLossStartedAt = 0;
     this.lastVideoTime = -1;
+
+    // Count tab/window focus loss only when it lasts longer than 3 seconds
+    const scheduleFocusLossCheck = () => {
+      if (!this.active) return;
+      if (!this.focusLossStartedAt) this.focusLossStartedAt = Date.now();
+      clearTimeout(this.focusLossTimer);
+      this.focusLossTimer = setTimeout(() => {
+        if (!this.active) return;
+        const elapsed = Date.now() - (this.focusLossStartedAt || Date.now());
+        if (elapsed < 3000) return;
+        if (document.hidden) {
+          this._record("tab_switch", "high", "Switched browser tab for over 3 seconds", elapsed);
+        } else if (!document.hasFocus()) {
+          this._record("window_blur", "medium", "Interview window lost focus for over 3 seconds", elapsed);
+        }
+      }, 3100);
+    };
+
+    const clearFocusLossCheck = () => {
+      if (!document.hidden && document.hasFocus()) {
+        clearTimeout(this.focusLossTimer);
+        this.focusLossStartedAt = 0;
+      }
+    };
 
     this._onVisibility = () => {
       if (!this.active) return;
       if (document.hidden) {
-        clearTimeout(this.blurTimer);
-        this._record("tab_switch", "high", "Switched browser tab during interview");
+        scheduleFocusLossCheck();
+      } else {
+        clearFocusLossCheck();
       }
     };
     this._onBlur = () => {
-      if (!this.active || document.hidden) return;
-      clearTimeout(this.blurTimer);
-      this.blurTimer = setTimeout(() => {
-        if (this.active && !document.hidden && !document.hasFocus()) {
-          this._record("window_blur", "medium", "Interview window lost focus");
-        }
-      }, 2200);
+      if (!this.active) return;
+      scheduleFocusLossCheck();
     };
     this._onFocus = () => {
-      clearTimeout(this.blurTimer);
+      clearFocusLossCheck();
     };
     this._onPaste = () => {
       if (!this.active) return;
@@ -164,7 +185,8 @@ export class ProctorMonitor {
         this.awayFrames = 0;
         this.missingFrames += 1;
         this.onFaceState({ faces: 0, label: "Face Not Visible — Center Camera", level: "warn" });
-        if (warmedUp && this.missingFrames >= 5) {
+        // 7 * 450ms = 3.15s so brief flickers don't count as focus loss
+        if (warmedUp && this.missingFrames >= 7) {
           this._record("face_missing", "medium", "Candidate not visible on camera", this.missingFrames * 450);
         }
       } else if (faces.length > 1) {
@@ -191,7 +213,8 @@ export class ProctorMonitor {
         if (centerOffset > 0.48) {
           this.awayFrames += 1;
           this.onFaceState({ faces: 1, label: "Look Toward Screen", level: "warn" });
-          if (warmedUp && this.awayFrames >= 6) {
+          // 7 * 450ms = 3.15s before logging looking away
+          if (warmedUp && this.awayFrames >= 7) {
             this._record("looking_away", "low", "Candidate looking away from screen", this.awayFrames * 450);
           }
         } else {
@@ -234,7 +257,8 @@ export class ProctorMonitor {
     this.active = false;
     clearInterval(this.checkTimer);
     clearInterval(this.flushTimer);
-    clearTimeout(this.blurTimer);
+    clearTimeout(this.focusLossTimer);
+    this.focusLossStartedAt = 0;
     document.removeEventListener("visibilitychange", this._onVisibility);
     window.removeEventListener("blur", this._onBlur);
     window.removeEventListener("focus", this._onFocus);

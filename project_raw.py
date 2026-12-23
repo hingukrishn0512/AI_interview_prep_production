@@ -444,12 +444,13 @@ Guidelines for calibration:
   hashing with a less common data structure/trick.
 
 CRITICAL INSTRUCTIONS:
-1. Output ONLY the question text itself — nothing else.
-2. Do not include the answer, hints, approach, or explanation.
-3. Do not add labels like "Question:" or any markdown formatting.
-4. Phrase it exactly as it would be asked out loud in a real interview, including any
-   necessary constraints (input size, value ranges) if relevant to the difficulty.
-5. Avoid the most overused textbook example (e.g. the exact classic "two sum" wording)
+1. Output ONLY the problem description, Examples, and Constraints — nothing else.
+2. Do not include the solution, hints, approach, or explanation.
+3. Structure it cleanly with:
+   - The problem statement first (no "Question:" label)
+   - An "Examples:" section with 1-2 short input/output examples
+   - A "Constraints:" section with 2-3 short input/range constraints
+4. Avoid the most overused textbook example (e.g. the exact classic "two sum" wording)
    unless the difficulty is easy and no fresher equivalent fits as well.
 """
     response = safe_llm_invoke(prompt)
@@ -479,13 +480,13 @@ Guidelines for calibration:
   union-find, LCA, or non-trivial state tracking during traversal).
 
 CRITICAL INSTRUCTIONS:
-1. Output ONLY the question text itself — nothing else.
-2. Do not include the answer, hints, approach, or explanation.
-3. Do not add labels like "Question:" or any markdown formatting.
-4. Phrase it exactly as it would be asked out loud in a real interview, including any
-   necessary constraints (graph size, directed/undirected, weighted/unweighted) if
-   relevant to the difficulty.
-5. Avoid the most overused textbook example unless the difficulty is easy and no
+1. Output ONLY the problem description, Examples, and Constraints — nothing else.
+2. Do not include the solution, hints, approach, or explanation.
+3. Structure it cleanly with:
+   - The problem statement first (no "Question:" label)
+   - An "Examples:" section with 1-2 short input/output examples
+   - A "Constraints:" section with 2-3 short constraints (graph size, directed/undirected, weighted/unweighted)
+4. Avoid the most overused textbook example unless the difficulty is easy and no
    fresher equivalent fits as well.
 """
     response = safe_llm_invoke(prompt)
@@ -515,12 +516,13 @@ Guidelines for calibration:
   DP paired with another technique (bitmask, binary search on the answer, graph DP).
 
 CRITICAL INSTRUCTIONS:
-1. Output ONLY the question text itself — nothing else.
-2. Do not include the answer, hints, approach, or explanation.
-3. Do not add labels like "Question:" or any markdown formatting.
-4. Phrase it exactly as it would be asked out loud in a real interview, including any
-   necessary constraints (input size, ranges) if relevant to the difficulty.
-5. Avoid the most overused textbook example unless the difficulty is easy and no
+1. Output ONLY the problem description, Examples, and Constraints — nothing else.
+2. Do not include the solution, hints, approach, or explanation.
+3. Structure it cleanly with:
+   - The problem statement first (no "Question:" label)
+   - An "Examples:" section with 1-2 short input/output examples
+   - A "Constraints:" section with 2-3 short input/range constraints
+4. Avoid the most overused textbook example unless the difficulty is easy and no
    fresher equivalent fits as well.
 """
     response = safe_llm_invoke(prompt)
