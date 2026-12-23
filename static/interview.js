@@ -1050,6 +1050,10 @@ export async function openMockInterviewBriefing(
   if (el("iv-brief-type")) el("iv-brief-type").value = defaultType || "mixed";
   if (el("iv-brief-difficulty")) el("iv-brief-difficulty").value = defaultDifficulty || "medium";
   if (el("iv-brief-auto-interrupt")) el("iv-brief-auto-interrupt").checked = autoInterruptEnabled;
+  const prefs = bridge().getPrefs?.();
+  if (prefs && typeof prefs.autoRecord === "boolean") {
+    recordVideoEnabled = prefs.autoRecord;
+  }
   syncBriefRecordBtn();
   startBriefingPreview();
 }

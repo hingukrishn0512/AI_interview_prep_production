@@ -267,43 +267,208 @@
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
   .sidebar-footer {
-    padding: 12px;
+    position: relative;
+    padding: 10px;
     border-top: 1px solid var(--border);
+  }
+  .account-trigger-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 8px 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text-primary);
+    transition: background 0.15s, border-color 0.15s;
   }
-
+  .account-trigger-btn:hover,
+  .account-trigger-btn[aria-expanded="true"] {
+    background: var(--bg-hover);
+    border-color: var(--border);
+  }
   .user-badge {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
     flex: 1;
+    text-align: left;
   }
   .user-avatar-circle {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    color: var(--text-primary);
+    background: var(--accent);
+    color: var(--btn-primary-text);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+  }
+  .user-avatar-circle img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
   .user-email-text {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 13.5px;
+    font-weight: 600;
     color: var(--text-primary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .account-chevron {
+    color: var(--text-secondary);
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .account-menu-popover {
+    display: none;
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% + 6px);
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: var(--shadow-card);
+    z-index: 70;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .account-menu-popover.open { display: flex; }
+  .account-menu-email {
+    padding: 7px 10px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .account-menu-item {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: left;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    transition: background 0.15s;
+  }
+  .account-menu-item:hover { background: var(--bg-hover); }
+  .account-menu-item.danger { color: #ffd5d5; }
+  .account-menu-item.danger:hover { background: var(--danger-soft); }
+  .account-menu-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  /* Navbar Single Delete Dropdown */
+  .nav-dropdown-wrap { position: relative; }
+  .nav-dropdown-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 165px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 5px;
+    box-shadow: var(--shadow-card);
+    z-index: 65;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-dropdown-menu.open { display: flex; }
+  .nav-dropdown-item {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 8px 10px;
+    text-align: left;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .nav-dropdown-item:hover { background: var(--bg-hover); }
+  .nav-dropdown-item.danger { color: #ffd5d5; }
+  .nav-dropdown-item.danger:hover { background: var(--danger-soft); }
+
+  /* Account Settings & Customization Modal */
+  .avatar-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .avatar-preview-lg {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--btn-primary-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 2px solid var(--border-strong);
+  }
+  .avatar-preview-lg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar-presets-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .avatar-preset-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    color: #0E1420;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.12s, border-color 0.15s;
+  }
+  .avatar-preset-btn:hover { transform: scale(1.06); }
+  .avatar-preset-btn.active { border-color: var(--text-primary); }
 
   .btn-icon-ghost {
     background: transparent;
@@ -1881,11 +2046,20 @@
     <div class="recents-list" id="sidebar-recents"></div>
 
     <div class="sidebar-footer">
-      <div class="user-badge">
-        <div class="user-avatar-circle" id="user-avatar">U</div>
-        <span class="user-email-text" id="user-email-label">Account</span>
+      <div class="account-menu-popover" id="account-menu-popover" role="menu">
+        <div class="account-menu-email" id="account-menu-email">Account</div>
+        <button type="button" class="account-menu-item" id="menu-account-settings" role="menuitem">Account settings</button>
+        <button type="button" class="account-menu-item" id="menu-customization" role="menuitem">Customization</button>
+        <div class="account-menu-divider"></div>
+        <button type="button" class="account-menu-item danger" id="logout-btn" role="menuitem">Log out</button>
       </div>
-      <button class="btn-icon-ghost" id="logout-btn" title="Log out">Log out</button>
+      <button type="button" class="account-trigger-btn" id="account-menu-trigger" aria-haspopup="true" aria-expanded="false">
+        <div class="user-badge">
+          <div class="user-avatar-circle" id="user-avatar">U</div>
+          <span class="user-email-text" id="user-email-label">Account</span>
+        </div>
+        <span class="account-chevron">⌄</span>
+      </button>
     </div>
   </aside>
 
@@ -1910,9 +2084,13 @@
       </div>
       <div class="session-actions-top" id="top-actions" style="display:none;">
         <button class="btn-action-small primary" id="top-mock-interview-btn" title="Start 3D Voice Mock Interview">Mock Interview</button>
-        <button class="btn-action-small" id="top-rename-chat-btn" title="Rename this chat">Rename</button>
-        <button class="btn-action-small" id="top-delete-resume-btn" title="Delete stored resume">Delete resume</button>
-        <button class="btn-action-small" id="top-delete-chat-btn" title="Delete this session">Delete chat</button>
+        <div class="nav-dropdown-wrap" id="top-delete-wrap">
+          <button type="button" class="btn-action-small" id="top-delete-menu-btn" aria-haspopup="true" aria-expanded="false">Delete ▾</button>
+          <div class="nav-dropdown-menu" id="top-delete-dropdown" role="menu">
+            <button type="button" class="nav-dropdown-item" id="top-delete-resume-btn" role="menuitem">Delete resume</button>
+            <button type="button" class="nav-dropdown-item danger" id="top-delete-chat-btn" role="menuitem">Delete chat</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -2293,6 +2471,91 @@
   </div>
 </div>
 
+<!-- Account Settings & Customization Modal -->
+<div class="modal-backdrop" id="account-modal-backdrop" aria-hidden="true">
+  <div class="modal-card" style="max-width:460px;" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 id="account-modal-title">Account Settings</h3>
+      <button type="button" class="btn-action-small" id="account-modal-close">Close</button>
+    </div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab-btn active" id="acct-tab-profile">Account settings</button>
+      <button type="button" class="auth-tab-btn" id="acct-tab-custom">Customization</button>
+    </div>
+
+    <!-- Tab 1: Account settings & Avatar -->
+    <div id="acct-panel-profile" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="avatar-preview-row">
+        <div class="avatar-preview-lg" id="acct-avatar-preview">U</div>
+        <div style="min-width:0; flex:1;">
+          <div id="acct-profile-name" style="font-size:14.5px; font-weight:600; color:var(--text-primary);">Account</div>
+          <div id="acct-profile-email" style="font-size:12.5px; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+        </div>
+      </div>
+
+      <div class="auth-field">
+        <label>Upload photo from gallery</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <label class="btn-action-small" style="cursor:pointer;">
+            <span>Choose photo</span>
+            <input id="avatar-file-input" type="file" accept="image/*" style="display:none;">
+          </label>
+          <button type="button" class="btn-action-small" id="avatar-reset-btn">Reset to initial</button>
+        </div>
+      </div>
+
+      <div class="auth-field">
+        <label>Or pick an avatar style</label>
+        <div class="avatar-presets-grid" id="avatar-presets-grid">
+          <button type="button" class="avatar-preset-btn" data-preset="color:#5B8CFF" style="background:#5B8CFF;" title="Sapphire">★</button>
+          <button type="button" class="avatar-preset-btn" data-preset="color:#3CC98E" style="background:#3CC98E;" title="Emerald">◆</button>
+          <button type="button" class="avatar-preset-btn" data-preset="color:#F5B841" style="background:#F5B841;" title="Amber">●</button>
+          <button type="button" class="avatar-preset-btn" data-preset="color:#F06A6A" style="background:#F06A6A;" title="Coral">▲</button>
+          <button type="button" class="avatar-preset-btn" data-preset="color:#A78BFA" style="background:#A78BFA;" title="Violet">✦</button>
+          <button type="button" class="avatar-preset-btn" data-preset="color:#38BDF8" style="background:#38BDF8;" title="Sky">❖</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Customization -->
+    <div id="acct-panel-custom" style="display:none; flex-direction:column; gap:12px;">
+      <div class="auth-field">
+        <label for="pref-default-mode">Default Practice Mode</label>
+        <select id="pref-default-mode" class="iv-select">
+          <option value="chat">Coach Chat</option>
+          <option value="interview">3D Mock Interview</option>
+        </select>
+      </div>
+      <div class="setup-grid-2">
+        <div class="auth-field">
+          <label for="pref-default-focus">Mock Interview Focus</label>
+          <select id="pref-default-focus" class="iv-select">
+            <option value="mixed">Mixed</option>
+            <option value="technical">Technical</option>
+            <option value="behavioral">Behavioral</option>
+          </select>
+        </div>
+        <div class="auth-field">
+          <label for="pref-default-diff">Default Difficulty</label>
+          <select id="pref-default-diff" class="iv-select">
+            <option value="easy">Beginner / Entry</option>
+            <option value="medium">Intermediate / Mid</option>
+            <option value="hard">Senior / Hard</option>
+          </select>
+        </div>
+      </div>
+      <label class="iv-checkbox-row">
+        <input type="checkbox" id="pref-auto-record">
+        <span>Auto-enable video recording for mock interviews</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-action-small primary" id="pref-save-btn">Save customization</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   // Set this to your new Render backend URL when hosting static/ on Vercel
   // (e.g. "https://your-new-service.onrender.com"). Localhost and Render-hosted
@@ -2312,6 +2575,7 @@
   let sessionToken = null;
   let refreshPromise = null;
   let userEmail = null;
+  let userDisplayName = null;
   let threadId = null;
   let busy = false;
   let lastUserText = null;
@@ -2331,14 +2595,40 @@
   const sidebarRecents = document.getElementById("sidebar-recents");
   const userAvatar = document.getElementById("user-avatar");
   const userEmailLabel = document.getElementById("user-email-label");
+  const accountMenuTrigger = document.getElementById("account-menu-trigger");
+  const accountMenuPopover = document.getElementById("account-menu-popover");
+  const accountMenuEmail = document.getElementById("account-menu-email");
+  const menuAccountSettings = document.getElementById("menu-account-settings");
+  const menuCustomization = document.getElementById("menu-customization");
   const logoutBtn = document.getElementById("logout-btn");
+
+  const accountModalBackdrop = document.getElementById("account-modal-backdrop");
+  const accountModalTitle = document.getElementById("account-modal-title");
+  const accountModalClose = document.getElementById("account-modal-close");
+  const acctTabProfile = document.getElementById("acct-tab-profile");
+  const acctTabCustom = document.getElementById("acct-tab-custom");
+  const acctPanelProfile = document.getElementById("acct-panel-profile");
+  const acctPanelCustom = document.getElementById("acct-panel-custom");
+  const acctAvatarPreview = document.getElementById("acct-avatar-preview");
+  const acctProfileName = document.getElementById("acct-profile-name");
+  const acctProfileEmail = document.getElementById("acct-profile-email");
+  const avatarFileInput = document.getElementById("avatar-file-input");
+  const avatarResetBtn = document.getElementById("avatar-reset-btn");
+  const avatarPresetsGrid = document.getElementById("avatar-presets-grid");
+  const prefDefaultMode = document.getElementById("pref-default-mode");
+  const prefDefaultFocus = document.getElementById("pref-default-focus");
+  const prefDefaultDiff = document.getElementById("pref-default-diff");
+  const prefAutoRecord = document.getElementById("pref-auto-record");
+  const prefSaveBtn = document.getElementById("pref-save-btn");
 
   const topAuthBrand = document.getElementById("top-auth-brand");
   const topSessionWrap = document.getElementById("top-session-wrap");
   const topTitle = document.getElementById("top-title");
   const topActions = document.getElementById("top-actions");
   const topMockInterviewBtn = document.getElementById("top-mock-interview-btn");
-  const topRenameChatBtn = document.getElementById("top-rename-chat-btn");
+  const topDeleteWrap = document.getElementById("top-delete-wrap");
+  const topDeleteMenuBtn = document.getElementById("top-delete-menu-btn");
+  const topDeleteDropdown = document.getElementById("top-delete-dropdown");
   const topDeleteResumeBtn = document.getElementById("top-delete-resume-btn");
   const topDeleteChatBtn = document.getElementById("top-delete-chat-btn");
 
@@ -2459,7 +2749,49 @@
     showView(threadId ? "chat" : "setup");
   });
 
-  logoutBtn.addEventListener("click", logout);
+  function toggleDeleteMenu(forceOpen) {
+    const next = typeof forceOpen === "boolean" ? forceOpen : !topDeleteDropdown.classList.contains("open");
+    topDeleteDropdown.classList.toggle("open", next);
+    topDeleteMenuBtn.setAttribute("aria-expanded", next ? "true" : "false");
+  }
+
+  function toggleAccountPopover(forceOpen) {
+    const next = typeof forceOpen === "boolean" ? forceOpen : !accountMenuPopover.classList.contains("open");
+    accountMenuPopover.classList.toggle("open", next);
+    accountMenuTrigger.setAttribute("aria-expanded", next ? "true" : "false");
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!topDeleteWrap.contains(e.target)) toggleDeleteMenu(false);
+    if (!accountMenuPopover.contains(e.target) && !accountMenuTrigger.contains(e.target)) {
+      toggleAccountPopover(false);
+    }
+  });
+
+  accountMenuTrigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleAccountPopover();
+  });
+
+  menuAccountSettings.addEventListener("click", () => {
+    toggleAccountPopover(false);
+    openAccountModal("profile");
+  });
+
+  menuCustomization.addEventListener("click", () => {
+    toggleAccountPopover(false);
+    openAccountModal("custom");
+  });
+
+  logoutBtn.addEventListener("click", () => {
+    toggleAccountPopover(false);
+    logout();
+  });
+
+  topDeleteMenuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleDeleteMenu();
+  });
 
   // Auth toggle
   tabLogin.addEventListener("click", () => setAuthMode("login"));
@@ -2502,12 +2834,86 @@
 
   topMockInterviewBtn.addEventListener("click", () => {
     if (!threadId) return;
-    window.openMockInterviewBriefing?.(threadId, "mixed", "medium");
+    const prefs = loadUserPrefs();
+    window.openMockInterviewBriefing?.(threadId, prefs.focus || "mixed", prefs.diff || "medium");
   });
 
-  topRenameChatBtn.addEventListener("click", () => {
-    if (!threadId) return;
-    openRenameModal(threadId, topTitle.textContent);
+  function switchAccountTab(tab) {
+    const isProfile = tab === "profile";
+    acctTabProfile.classList.toggle("active", isProfile);
+    acctTabCustom.classList.toggle("active", !isProfile);
+    acctPanelProfile.style.display = isProfile ? "flex" : "none";
+    acctPanelCustom.style.display = isProfile ? "none" : "flex";
+    accountModalTitle.textContent = isProfile ? "Account Settings" : "Customization";
+  }
+
+  function openAccountModal(tab = "profile") {
+    switchAccountTab(tab);
+    renderAvatarUI();
+    const prefs = loadUserPrefs();
+    prefDefaultMode.value = prefs.mode || "chat";
+    prefDefaultFocus.value = prefs.focus || "mixed";
+    prefDefaultDiff.value = prefs.diff || "medium";
+    prefAutoRecord.checked = Boolean(prefs.autoRecord);
+    accountModalBackdrop.classList.add("open");
+    accountModalBackdrop.setAttribute("aria-hidden", "false");
+  }
+
+  function closeAccountModal() {
+    accountModalBackdrop.classList.remove("open");
+    accountModalBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  acctTabProfile.addEventListener("click", () => switchAccountTab("profile"));
+  acctTabCustom.addEventListener("click", () => switchAccountTab("custom"));
+  accountModalClose.addEventListener("click", closeAccountModal);
+  accountModalBackdrop.addEventListener("click", (e) => {
+    if (e.target === accountModalBackdrop) closeAccountModal();
+  });
+
+  avatarFileInput.addEventListener("change", () => {
+    const file = avatarFileInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, 128, 128);
+        saveUserAvatar(`img:${canvas.toDataURL("image/jpeg", 0.82)}`);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    avatarFileInput.value = "";
+  });
+
+  avatarResetBtn.addEventListener("click", () => saveUserAvatar(""));
+
+  avatarPresetsGrid.addEventListener("click", (e) => {
+    const btn = e.target.closest(".avatar-preset-btn[data-preset]");
+    if (!btn) return;
+    saveUserAvatar(btn.dataset.preset);
+  });
+
+  prefSaveBtn.addEventListener("click", () => {
+    const prefs = {
+      mode: prefDefaultMode.value,
+      focus: prefDefaultFocus.value,
+      diff: prefDefaultDiff.value,
+      autoRecord: Boolean(prefAutoRecord.checked),
+    };
+    if (userEmail) {
+      localStorage.setItem(`coach_prefs_${userEmail}`, JSON.stringify(prefs));
+    }
+    applyUserPrefsToSetup();
+    closeAccountModal();
   });
 
   renameModalCancel.addEventListener("click", closeRenameModal);
@@ -2545,8 +2951,14 @@
     else chipsContainer.innerHTML = "";
   });
 
-  topDeleteResumeBtn.addEventListener("click", deleteCurrentResume);
-  topDeleteChatBtn.addEventListener("click", deleteCurrentChat);
+  topDeleteResumeBtn.addEventListener("click", () => {
+    toggleDeleteMenu(false);
+    deleteCurrentResume();
+  });
+  topDeleteChatBtn.addEventListener("click", () => {
+    toggleDeleteMenu(false);
+    deleteCurrentChat();
+  });
 
   // Helpers
   function showView(view) {
@@ -2751,6 +3163,7 @@
       const me = await meRes.json();
 
       userEmail = (me.email || email).toLowerCase();
+      userDisplayName = (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
       authPassword.value = "";
       authName.value = "";
       await enterApp(true);
@@ -2897,9 +3310,85 @@
     } catch (_) {}
   }
 
+  function loadUserPrefs() {
+    const defaults = { mode: "chat", focus: "mixed", diff: "medium", autoRecord: false };
+    if (!userEmail) return defaults;
+    try {
+      const raw = localStorage.getItem(`coach_prefs_${userEmail}`);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return { ...defaults, ...(parsed || {}) };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  function applyUserPrefsToSetup() {
+    const prefs = loadUserPrefs();
+    const isInterview = prefs.mode === "interview";
+    setupMode = isInterview ? "interview" : "chat";
+    modeChatBtn.classList.toggle("active", !isInterview);
+    modeInterviewBtn.classList.toggle("active", isInterview);
+    setupInterviewTypeWrap.style.display = isInterview ? "grid" : "none";
+    startBtn.textContent = isInterview ? "Start 3D Mock Interview" : "Start session";
+    if (setupInterviewType && prefs.focus) setupInterviewType.value = prefs.focus;
+    if (setupInterviewDifficulty && prefs.diff) setupInterviewDifficulty.value = prefs.diff;
+  }
+
+  function getAvatarInitial() {
+    const src = (userDisplayName || userEmail || "U").trim();
+    return src ? src[0].toUpperCase() : "U";
+  }
+
+  function applyAvatarToElement(el, value) {
+    if (!el) return;
+    el.innerHTML = "";
+    el.style.background = "";
+    el.style.color = "";
+    if (value && value.startsWith("img:")) {
+      const img = document.createElement("img");
+      img.src = value.slice(4);
+      img.alt = "Avatar";
+      el.appendChild(img);
+      return;
+    }
+    if (value && value.startsWith("color:")) {
+      const color = value.slice(6);
+      el.style.background = color;
+      el.style.color = "#0E1420";
+    }
+    el.textContent = getAvatarInitial();
+  }
+
+  function renderAvatarUI() {
+    const saved = userEmail ? (localStorage.getItem(`coach_avatar_${userEmail}`) || "") : "";
+    applyAvatarToElement(userAvatar, saved);
+    applyAvatarToElement(acctAvatarPreview, saved);
+
+    const displayLabel = userDisplayName || (userEmail ? userEmail.split("@")[0] : "Account");
+    userEmailLabel.textContent = displayLabel;
+    if (accountMenuEmail) accountMenuEmail.textContent = userEmail || "Account";
+    if (acctProfileName) acctProfileName.textContent = displayLabel;
+    if (acctProfileEmail) acctProfileEmail.textContent = userEmail || "";
+
+    avatarPresetsGrid?.querySelectorAll(".avatar-preset-btn[data-preset]").forEach((btn) => {
+      const active = btn.dataset.preset === saved;
+      btn.classList.toggle("active", active);
+      btn.style.borderColor = active ? "#EEF1F6" : "transparent";
+    });
+  }
+
+  function saveUserAvatar(value) {
+    if (userEmail) {
+      if (value) localStorage.setItem(`coach_avatar_${userEmail}`, value);
+      else localStorage.removeItem(`coach_avatar_${userEmail}`);
+    }
+    renderAvatarUI();
+  }
+
   async function enterApp(fromAuthSubmit = false) {
-    userAvatar.textContent = userEmail ? userEmail[0].toUpperCase() : "U";
-    userEmailLabel.textContent = userEmail || "Account";
+    renderAvatarUI();
+    applyUserPrefsToSetup();
     await loadSidebarSessions();
     refreshPastInterviewsView(false);
 
@@ -2924,6 +3413,11 @@
     token = null;
     sessionToken = null;
     userEmail = null;
+    userDisplayName = null;
+    accountMenuPopover?.classList.remove("open");
+    accountMenuTrigger?.setAttribute("aria-expanded", "false");
+    topDeleteDropdown?.classList.remove("open");
+    closeAccountModal();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(SESSION_TOKEN_KEY);
     localStorage.removeItem(ACTIVE_THREAD_KEY);
@@ -3043,7 +3537,7 @@
         inputEl.disabled = true;
         sendBtn.disabled = true;
       } else {
-        topDeleteResumeBtn.style.display = "inline-block";
+        topDeleteResumeBtn.style.display = "block";
         inputEl.disabled = false;
         sendBtn.disabled = !inputEl.value.trim();
         inputEl.focus();
@@ -3095,7 +3589,7 @@
       threadId = data.thread_id;
       topTitle.textContent = title;
       topActions.style.display = "flex";
-      topDeleteResumeBtn.style.display = "inline-block";
+      topDeleteResumeBtn.style.display = "block";
 
       renderChatEmptyState(title);
 
@@ -3554,7 +4048,8 @@
       const res = await authFetch(`${API_BASE}/auth/me`);
       if (res.ok) {
         const me = await res.json();
-        userEmail = me.email;
+        userEmail = (me.email || "").toLowerCase();
+        userDisplayName = (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
         await enterApp();
       } else {
         forceLogin();
@@ -3571,6 +4066,7 @@
     getThreadId: () => threadId,
     showView,
     escapeHtml,
+    getPrefs: loadUserPrefs,
     refreshPastInterviews: () => refreshPastInterviewsView(false),
   };
 </script>

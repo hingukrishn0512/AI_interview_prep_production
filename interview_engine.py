@@ -379,7 +379,8 @@ def evaluate_and_respond(
     interruption_note = (
         "\nINTERRUPTION CONTEXT: The candidate interrupted you while you were speaking. "
         "Respond naturally like a real human interviewer (e.g., 'Sure, go right ahead—' or "
-        "'Good catch—'), directly address what they said or asked, and smoothly guide the conversation."
+        "'Good question—'), directly clarify what you're asking them to cover next (never talk "
+        "as if you built their project), and keep the conversation flowing."
         if was_interrupted
         else ""
     )
