@@ -20,8 +20,24 @@ logger = logging.getLogger("interview_coach.interview_api")
 router = APIRouter(tags=["interview"])
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB (~several minutes of webm/opus speech)
-MAX_INTERVIEW_TURNS = 5
+DEFAULT_MAX_TURNS = 7
 SEVERITY_PENALTY = {"low": 4, "medium": 8, "high": 15}
+_PROJECTS_CACHE: dict[str, list[str]] = {}
+
+
+def _compute_max_turns(projects: list[str]) -> int:
+    # Turn 1: Intro, Turn 2: Field question, Turns 3..N-1: Sequential projects + follow-ups, Final: Wrap-up
+    return min(max(6, 3 + len(projects)), 8)
+
+
+def _get_cached_projects(interview_id: str, resume_text: str) -> list[str]:
+    if interview_id in _PROJECTS_CACHE:
+        return _PROJECTS_CACHE[interview_id]
+    projects = ie.extract_resume_projects(resume_text)
+    if len(_PROJECTS_CACHE) >= 200:
+        _PROJECTS_CACHE.pop(next(iter(_PROJECTS_CACHE)))
+    _PROJECTS_CACHE[interview_id] = projects
+    return projects
 
 
 class StartInterviewIn(BaseModel):
@@ -231,12 +247,15 @@ async def start_interview(
     await db.rollback()
 
     try:
-        opening_q = await asyncio.to_thread(
-            ie.generate_opening_question, company_name, role, resume_text, body.interview_type
+        projects, opening_q = await asyncio.gather(
+            asyncio.to_thread(ie.extract_resume_projects, resume_text),
+            asyncio.to_thread(ie.generate_opening_question, company_name, role, resume_text, body.interview_type),
         )
     except Exception as e:
         logger.error("Failed to generate opening interview question: %s", e)
         raise HTTPException(status_code=503, detail="Couldn't start the interview AI right now. Try again shortly.")
+
+    max_turns = _compute_max_turns(projects)
 
     interview = MockInterview(
         session_id=sid,
@@ -248,6 +267,10 @@ async def start_interview(
     )
     db.add(interview)
     await db.flush()
+
+    if len(_PROJECTS_CACHE) >= 200:
+        _PROJECTS_CACHE.pop(next(iter(_PROJECTS_CACHE)))
+    _PROJECTS_CACHE[str(interview.id)] = projects
 
     first_turn = InterviewTurn(
         interview_id=interview.id,
@@ -264,7 +287,8 @@ async def start_interview(
         "company_name": company_name,
         "role": role,
         "turn_index": 1,
-        "max_turns": MAX_INTERVIEW_TURNS,
+        "max_turns": max_turns,
+        "projects_detected": projects,
         "question_text": opening_q,
     }
 
@@ -349,6 +373,9 @@ async def submit_interview_answer(
     effective_dur = duration_sec if duration_sec and duration_sec > 0 else whisper_duration
     metrics = ie.analyze_speech_delivery(transcript, segments, effective_dur, audio_stability)
 
+    projects = await asyncio.to_thread(_get_cached_projects, str(interview.id), resume_text)
+    max_turns = _compute_max_turns(projects)
+
     try:
         eval_res = await asyncio.to_thread(
             ie.evaluate_and_respond,
@@ -361,7 +388,8 @@ async def submit_interview_answer(
             transcript,
             metrics,
             active_turn_index,
-            MAX_INTERVIEW_TURNS,
+            max_turns,
+            projects,
         )
     except Exception as e:
         logger.error("Interview evaluation failed: %s", e)
@@ -387,7 +415,7 @@ async def submit_interview_answer(
             "feedback": eval_res["feedback"],
             "spoken_reply": eval_res["spoken_reply"],
             "next_turn_index": active_turn_index,
-            "max_turns": MAX_INTERVIEW_TURNS,
+            "max_turns": max_turns,
             "should_end": False,
             "report": None,
         }
@@ -432,7 +460,7 @@ async def submit_interview_answer(
         "feedback": eval_res["feedback"],
         "spoken_reply": eval_res["spoken_reply"],
         "next_turn_index": next_turn_index,
-        "max_turns": MAX_INTERVIEW_TURNS,
+        "max_turns": max_turns,
         "should_end": eval_res["should_end"],
         "report": report,
     }

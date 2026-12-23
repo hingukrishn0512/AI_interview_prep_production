@@ -175,28 +175,49 @@ def analyze_speech_delivery(
     }
 
 
+def extract_resume_projects(resume_text: str) -> list[str]:
+    """Extract ordered project titles from the candidate's resume text."""
+    text = (resume_text or "").strip()
+    if not text:
+        return []
+
+    prompt = f"""Extract the exact list of projects from the resume below, in the exact order
+they appear. Return ONLY a JSON object with a single key "projects" containing an array
+of short project title strings (e.g. {{"projects": ["Project A", "Project B"]}}).
+If no projects section or projects exist, return {{"projects": []}}. Do not invent titles.
+
+Resume:
+\"\"\"{text[:5000]}\"\"\""""
+    try:
+        raw = _chat_completion(prompt, temperature=0.0)
+        parsed = _extract_json(raw)
+        items = parsed.get("projects") or []
+        return [str(p).strip() for p in items if str(p).strip()][:8]
+    except Exception as e:
+        logger.warning("Could not extract resume projects: %s", e)
+        return []
+
+
 def generate_opening_question(
     company_name: str,
     role: str,
     resume_text: str,
     interview_type: str = "mixed",
 ) -> str:
-    """Generate a natural, spoken opening question calibrated to resume, company, and role."""
-    resume_excerpt = (resume_text or "")[:3500]
-    prompt = f"""You are a senior interviewer at {company_name} conducting a live voice mock
-interview for a {role} candidate. The interview focus is "{interview_type}".
+    """Turn 1: Warm human welcome asking the candidate to introduce themselves first."""
+    prompt = f"""You are a friendly, realistic human interviewer at {company_name} starting a
+live voice interview for a {role} candidate (focus: "{interview_type}").
 
-Candidate resume excerpt:
-\"\"\"{resume_excerpt}\"\"\"
-
-Start the interview warmly and naturally in 2-3 spoken sentences:
-1. Briefly welcome the candidate by acknowledging the {role} interview at {company_name}.
-2. Ask your opening question right away — reference a real project or skill from their
-   resume if available, or ask them to walk through the most relevant system/project they built.
+Write your opening greeting in 2-3 natural spoken sentences:
+1. Warmly welcome the candidate to the {role} interview at {company_name}.
+2. Ask them to introduce themselves first — their background, what they've been working
+   on, and what draws them to this field — before you dive into their resume and projects.
 
 CRITICAL RULES:
+- Do NOT ask a technical or project question yet; Turn 1 is strictly a warm welcome and
+  self-introduction.
 - Output plain spoken English ONLY (no markdown, no bullet points, no asterisks, no labels).
-- Keep it concise (under 65 words) so it sounds natural when read aloud by an avatar."""
+- Keep it conversational and under 60 words so it sounds natural when spoken aloud."""
     return _chat_completion(prompt, temperature=0.4)
 
 
@@ -210,21 +231,73 @@ def evaluate_and_respond(
     candidate_answer: str,
     speech_metrics: dict[str, Any],
     turn_index: int,
-    max_turns: int = 5,
+    max_turns: int = 7,
+    resume_projects: list[str] | None = None,
 ) -> dict[str, Any]:
     """Evaluate answer correctness & communication, and improvise the next human response."""
     history_lines = []
-    for t in turns_history[-6:]:
+    for t in turns_history[-8:]:
         history_lines.append(f"Interviewer: {t['question_text']}")
         if t.get("transcript"):
             history_lines.append(f"Candidate: {t['transcript']}")
     history_text = "\n".join(history_lines) if history_lines else "(opening turn)"
 
-    resume_excerpt = (resume_text or "")[:2500]
+    resume_excerpt = (resume_text or "")[:4500]
+    projects = resume_projects if resume_projects is not None else extract_resume_projects(resume_text)
+    project_count = len(projects)
+    projects_desc = (
+        f"{project_count} project(s) in order: " + ", ".join(f"{i+1}. {p}" for i, p in enumerate(projects))
+        if project_count > 0
+        else "No explicit project list parsed; refer to their experience/projects directly from the resume excerpt."
+    )
     is_final_turn = turn_index >= max_turns
 
-    prompt = f"""You are a senior human interviewer at {company_name} interviewing a candidate for {role}
-(interview type: {interview_type}, turn {turn_index} of {max_turns}).
+    if turn_index == 1:
+        stage_instruction = f"""CURRENT STAGE — Turn 1 was Self-Introduction; NOW moving to Turn 2 (Field Question):
+- React warmly and briefly to 1 concrete detail from their self-introduction.
+- Ask ONE natural, conversational question around their target field ({role}) — e.g. what
+  part of this domain they enjoy most, how they approach building/solving problems in it,
+  or a foundational concept in the field.
+- Mention that right after this, you'll walk through the projects on their resume together.
+- Scoring note for Turn 1 intro: score "correctness_score" (60-95 for solid intros) based on
+  how clearly and relevantly they presented their background for {role}."""
+    elif turn_index == 2:
+        if project_count > 0:
+            stage_instruction = f"""CURRENT STAGE — Turn 2 was the Field Question; NOW moving to Turn 3 (Resume Project Walkthrough Start):
+- Briefly acknowledge their answer on the field question.
+- Explicitly tell them: you see {project_count} project(s) on their resume ({", ".join(projects)})
+  and you'd like to hear about them in sequence.
+- Start with the FIRST project ("{projects[0]}"): ask what problem it solved and how they built it."""
+        else:
+            stage_instruction = """CURRENT STAGE — Turn 2 was the Field Question; NOW moving to Turn 3 (Resume Walkthrough Start):
+- Briefly acknowledge their answer on the field question.
+- Transition to their resume and ask them to walk through their most recent project or
+  experience — what problem it solved and how they built it."""
+    elif is_final_turn:
+        stage_instruction = f"""CURRENT STAGE — Final Turn ({turn_index} of {max_turns}) — Wrap-up:
+- React warmly to 1 specific detail from their final answer.
+- Thank them sincerely for walking through their background and resume projects, and let them
+  know the interview is complete and their detailed scorecard is ready."""
+    else:
+        stage_instruction = f"""CURRENT STAGE — Turn {turn_index} of {max_turns} (Sequential Resume Project & Follow-up Round):
+- Act like a real human interviewer: first react naturally to 1 specific thing the candidate
+  just said (never ignore their answer or jump abruptly).
+- Resume projects on file: {projects_desc}
+- Check the conversation history above to see which project is currently being discussed and
+  which projects are next in sequence:
+  * If they haven't yet explained HOW they built it, WHAT problem it solved, HOW they maintain/test/deploy
+    it, or HOW it handles edge cases/errors/scale — ask ONE focused, natural follow-up probe on
+    that missing angle for the current project.
+  * If the current project has already been covered well (problem + architecture/build + maintenance/handling),
+    acknowledge it and smoothly move to the NEXT project in sequence!
+  * Once all projects in sequence have been covered (if turns remain), ask a realistic role-fit or
+    behavioral STAR question grounded in their project ownership or teamwork."""
+
+    prompt = f"""You are a realistic, warm, sharp human interviewer at {company_name} conducting a
+resume-round voice interview for a {role} candidate (interview focus: {interview_type}, turn {turn_index} of {max_turns}).
+
+Ordered resume projects detected:
+{projects_desc}
 
 Candidate resume excerpt:
 \"\"\"{resume_excerpt}\"\"\"
@@ -240,29 +313,31 @@ Candidate's latest spoken/typed response:
 
 Delivery telemetry: WPM={speech_metrics.get('wpm')}, fillers={speech_metrics.get('filler_count')}, long_pauses={speech_metrics.get('pause_count')}.
 
+{stage_instruction}
+
 Analyze what the candidate said and respond ONLY with a single JSON object (no markdown fences):
 {{
-  "is_clarification": <true if the candidate only asked a clarifying question / asked to repeat / hasn't attempted the answer yet; false if they gave an answer>,
-  "correctness_score": <integer 0-100 evaluating technical/behavioral accuracy and depth, or null if is_clarification is true>,
-  "communication_score": <integer 0-100 evaluating clarity, structure (e.g. STAR or logical flow), and conciseness>,
-  "feedback": "<1-2 crisp sentences of written coaching feedback on what was strong and what was missing or inaccurate>",
-  "spoken_reply": "<2-3 sentences of natural spoken English to read aloud. Acknowledge a specific detail from their answer; if is_clarification is true, answer their question clearly and invite them to answer; else if turn_index >= max_turns ({is_final_turn}), wrap up warmly thanking them and saying you have everything needed; otherwise improvise a natural follow-up probe OR transition to the next calibrated question for {role} at {company_name}. No markdown, no bullets, under 70 words.>"
+  "is_clarification": <true ONLY if the candidate asked a clarifying question / asked to repeat / hasn't attempted the answer yet; false if they gave an answer>,
+  "correctness_score": <integer 0-100 evaluating relevance, technical/behavioral accuracy, and depth, or null if is_clarification is true>,
+  "communication_score": <integer 0-100 evaluating clarity, structure, and conciseness>,
+  "feedback": "<1-2 crisp sentences of written coaching feedback on what was strong and what was missing or could be sharper>",
+  "spoken_reply": "<2-3 sentences of natural spoken English to be read aloud by the 3D interviewer. Follow the CURRENT STAGE instructions above. Sound like a real human in conversation — no markdown, no bullets, no labels, under 75 words.>"
 }}"""
 
-    raw = _chat_completion(prompt, temperature=0.3)
+    raw = _chat_completion(prompt, temperature=0.35)
     try:
         parsed = _extract_json(raw)
     except Exception as e:
         logger.warning("evaluate_and_respond JSON parse fallback (%s): %r", e, raw)
         parsed = {
             "is_clarification": False,
-            "correctness_score": 65,
+            "correctness_score": 68,
             "communication_score": speech_metrics.get("communication_score", 70),
-            "feedback": "Good effort addressing the prompt; try adding more concrete metrics and edge-case analysis.",
+            "feedback": "Good explanation; try adding concrete metrics, maintenance details, and edge-case handling.",
             "spoken_reply": (
-                "Thank you for walking through that. That wraps up our questions for today, and your scorecard is ready."
+                "Thank you for walking me through your background and projects today. That wraps up our interview, and your scorecard is ready."
                 if is_final_turn
-                else "Thanks for sharing that perspective. Building on what you just described, what was the hardest technical trade-off or bottleneck you had to solve there?"
+                else "Thanks for sharing that. How did you maintain it over time and handle unexpected edge cases or failures?"
             ),
         }
 
