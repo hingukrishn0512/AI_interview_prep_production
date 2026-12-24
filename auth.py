@@ -875,17 +875,43 @@ async def delete_account(
     user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Permanently delete the user's HireReady sessions, checkpoints, scores, and recordings."""
+    """Permanently delete HireReady data, checkpoints, and Neon Auth login."""
     uid = uuid.UUID(str(user["sub"]))
-    session_ids = list(await db.scalars(select(ChatSession.id).where(ChatSession.user_id == uid)))
+    user_email = str(user.get("email") or "").strip().lower()
+    session_ids = [
+        str(sid)
+        for sid in await db.scalars(select(ChatSession.id).where(ChatSession.user_id == uid))
+    ]
 
     import main as app_main
 
-    for sid in session_ids:
-        await asyncio.to_thread(app_main.drop_thread, str(sid))
+    try:
+        if session_ids:
+            await asyncio.to_thread(app_main.delete_threads_checkpoints_strict, session_ids)
 
-    await db.execute(delete(User).where(User.id == uid))
-    await db.commit()
+        has_neon_auth = await db.scalar(text("SELECT to_regclass('neon_auth.\"user\"')"))
+        if has_neon_auth is not None:
+            if user_email:
+                await db.execute(
+                    text('DELETE FROM neon_auth."user" WHERE id = :uid OR LOWER(email) = :email'),
+                    {"uid": uid, "email": user_email},
+                )
+            else:
+                await db.execute(
+                    text('DELETE FROM neon_auth."user" WHERE id = :uid'),
+                    {"uid": uid},
+                )
+
+        await db.execute(delete(User).where(User.id == uid))
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        logger.exception("Account deletion failed for user=%s: %s", uid, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not completely delete your account right now. Please try again or email solankikrishn965@gmail.com.",
+        )
+
     _ensured_user_subs.discard(str(uid))
 
     cookie_val = request.cookies.get(SESSION_COOKIE_NAME)

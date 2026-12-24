@@ -249,18 +249,39 @@ class RenameSessionRequest(BaseModel):
 
 # --- helpers ---
 
+def delete_threads_checkpoints_strict(thread_ids: list[str]) -> None:
+    """Delete LangGraph checkpoints for all given thread_ids, even during server warm-up.
+
+    Raises on failure so account/session deletion never reports false success.
+    """
+    clean_ids = [str(tid) for tid in thread_ids if tid]
+    if not clean_ids:
+        return
+
+    if is_ready() and pr._saver is not None:
+        for tid in clean_ids:
+            pr._saver.delete_thread(tid)
+        return
+
+    import psycopg
+
+    with psycopg.connect(settings.sync_database_url, autocommit=False) as conn:
+        with conn.cursor() as cur:
+            for tbl in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
+                cur.execute("SELECT to_regclass(%s)", (tbl,))
+                if cur.fetchone()[0] is not None:
+                    cur.execute(f"DELETE FROM {tbl} WHERE thread_id = ANY(%s)", (clean_ids,))
+        conn.commit()
+
+
 def drop_thread(thread_id: str):
     """Deletes the persisted graph state, including resume text, for a session.
 
     The SQLAlchemy Message rows are intentionally not deleted, so History can
     still display the old conversation after resume data is removed.
     """
-    if not is_ready():
-        return
-
     try:
-        if pr._saver is not None:
-            pr._saver.delete_thread(thread_id)
+        delete_threads_checkpoints_strict([thread_id])
     except Exception as e:
         logger.warning("Couldn't delete checkpoints for %s: %s", thread_id, e)
 
@@ -305,6 +326,169 @@ async def get_owned_session(db: AsyncSession, thread_id: str, user_sub: str) -> 
 # --- frontend ---
 # serves the chat UI at the root URL, and any other files placed in /static
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+def _render_legal_page(title: str, active_slug: str, body_html: str) -> HTMLResponse:
+    """Render a public standalone legal page (Privacy Policy or Terms of Service)."""
+    other_link = '<a href="/terms">Terms of Service</a>' if active_slug == "privacy" else '<a href="/privacy">Privacy Policy</a>'
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html_escape(title)} — HireReady</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235B8CFF'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-weight='800' font-size='28' fill='%230E1420'%3EHR%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0;
+    background: #161B26;
+    color: #EEF1F6;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    line-height: 1.65;
+    font-size: 15.5px;
+  }}
+  a {{ color: #5B8CFF; text-decoration: none; }}
+  a:hover {{ text-decoration: underline; }}
+  .wrap {{ max-width: 780px; margin: 0 auto; padding: 36px 24px 64px; }}
+  .topbar {{
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 20px; border-bottom: 1px solid #2A3244; margin-bottom: 32px;
+    flex-wrap: wrap;
+  }}
+  .brand {{
+    display: inline-flex; align-items: center; gap: 10px;
+    color: #EEF1F6; font-weight: 700; font-size: 17px;
+  }}
+  .brand-badge {{
+    width: 30px; height: 30px; border-radius: 8px; background: #5B8CFF; color: #0E1420;
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px;
+  }}
+  .nav {{ display: flex; gap: 20px; font-size: 14px; }}
+  .card {{
+    background: #202735; border: 1px solid #2D3648; border-radius: 16px;
+    padding: 32px 28px;
+  }}
+  h1 {{
+    margin: 0 0 6px; font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 32px; line-height: 1.2; font-weight: 600;
+  }}
+  .updated {{ color: #9AA5B8; font-size: 13.5px; margin: 0 0 24px; }}
+  h2 {{
+    margin: 26px 0 8px; font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 20px; font-weight: 600; color: #EEF1F6;
+  }}
+  p, li {{ color: #C5CCDA; margin: 8px 0; }}
+  ul, ol {{ padding-left: 20px; margin: 8px 0 12px; }}
+  li {{ margin-bottom: 8px; }}
+  strong {{ color: #EEF1F6; }}
+  code {{
+    background: #161B26; padding: 2px 6px; border-radius: 5px;
+    font-size: 13.5px; color: #EEF1F6;
+  }}
+  @media (max-width: 600px) {{
+    .card {{ padding: 22px 18px; }}
+    h1 {{ font-size: 26px; }}
+  }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a href="/" class="brand">
+        <span class="brand-badge">HR</span>
+        <span>HireReady</span>
+      </a>
+      <nav class="nav">
+        <a href="/">Home</a>
+        {other_link}
+      </nav>
+    </header>
+    <main class="card">
+      {body_html}
+    </main>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page():
+    body = """
+      <h1>HireReady Privacy Policy</h1>
+      <p class="updated">Last updated: December 24, 2026</p>
+      <p>HireReady helps you practise job interviews. This page explains what data we collect, where it is stored, which outside services receive it, how long it is kept, and how you can delete it.</p>
+
+      <h2>1. What we collect</h2>
+      <ul>
+        <li><strong>Account details:</strong> Your email address and display name (from sign-up, Google Sign-In, or Account settings). If you sign in with Google, we store your Google user ID (<code>sub</code>). If you sign up with a password, Neon Auth stores and checks your credentials.</li>
+        <li><strong>Practice setup and resume:</strong> Your target company, target role, and the text extracted from your uploaded PDF resume (up to 5 MB and 25 pages). We delete the temporary PDF file right after reading its text.</li>
+        <li><strong>Chats and coding practice:</strong> Your chat messages, feedback, and selected DSA topics and difficulty levels.</li>
+        <li><strong>Mock interviews, scores, and camera checks:</strong> Interview questions, spoken or typed answers (transcripts), speaking metrics (pace, filler words, pauses), scores, and browser focus events (face missing, multiple faces, or switching tabs or windows for more than 3 seconds). Face detection runs inside your browser — video frames are not uploaded or saved unless you turn <strong>Record</strong> ON.</li>
+        <li><strong>Optional video recordings:</strong> Saved only when you turn <strong>Record</strong> ON and accept consent before the interview (up to 25 MB per video). This saves your camera video and microphone audio for playback in <strong>Records</strong>.</li>
+        <li><strong>Login cookies:</strong> Essential security cookies (<code>hr_session</code> to keep you signed in and <code>hr_csrf</code> to protect forms). No tracking or ad cookies.</li>
+      </ul>
+
+      <h2>2. Where your data is stored</h2>
+      <ul>
+        <li><strong>Render:</strong> Hosts the HireReady web server. Your requests, chats, and file uploads pass through Render.</li>
+        <li><strong>Neon PostgreSQL:</strong> Stores your account details, chats, extracted resume checkpoints, interview scores, browser focus events, and saved videos (videos are stored in Postgres, not on temporary server disk).</li>
+        <li><strong>Redis / server memory:</strong> Rate-limit counters and logged-out session IDs are kept temporarily in Redis (when configured on Render) or in server memory until their timer expires.</li>
+        <li><strong>Database backups:</strong> Snapshots and backup branches in Neon can keep copies of deleted data until those backups expire or are removed.</li>
+      </ul>
+
+      <h2>3. Outside services that receive your data</h2>
+      <ul>
+        <li><strong>Google OAuth:</strong> If you choose <em>Continue with Google</em>, Google handles sign-in and shares your verified email, name, and Google user ID (<code>sub</code>).</li>
+        <li><strong>Neon Auth:</strong> Handles email and password sign-up and sign-in.</li>
+        <li><strong>Groq:</strong> Receives your prompts, resume text context, and interview answers. For voice answers, your browser records your microphone audio and sends it to Render, then Groq (Whisper) transcribes it (we do not use browser speech recognition APIs).</li>
+        <li><strong>Tavily:</strong> Receives company and role search queries when researching a company's interview process.</li>
+        <li><strong>Microsoft Edge Text-to-Speech (<code>edge-tts</code>):</strong> Receives interviewer question text to generate spoken audio.</li>
+        <li><strong>Google Fonts (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>):</strong> Your browser downloads fonts from Google, which sends your IP address and standard browser headers to Google.</li>
+        <li><strong>jsDelivr (<code>cdn.jsdelivr.net</code>) and Google Cloud Storage (<code>storage.googleapis.com</code>):</strong> Your browser downloads the 3D library (Three.js) from jsDelivr and face detection files (MediaPipe) from jsDelivr and Google Cloud Storage, which sends your IP address and browser headers when loading them.</li>
+      </ul>
+
+      <h2>4. How long we keep it</h2>
+      <ul>
+        <li><strong>Inactive AI checkpoints and resume text (7 days):</strong> When a chat has no activity for 7 days, HireReady automatically deletes its AI working checkpoint (which holds the extracted resume text for that chat). Past chat messages stay readable in History, but new AI replies in that chat are disabled.</li>
+        <li><strong>Login cookies (<code>hr_session</code>):</strong> Expire after 7 days, or right away when you click <strong>Log out</strong>.</li>
+        <li><strong>Account, chats, scores, and saved videos:</strong> Kept in Neon PostgreSQL until you delete them (plus temporary retention in Neon database backups until those backups expire).</li>
+      </ul>
+
+      <h2>5. How you can delete your data</h2>
+      <ul>
+        <li><strong>Resume in a chat:</strong> Click <strong>Delete → Resume</strong> inside that chat.</li>
+        <li><strong>A chat:</strong> Click <strong>Delete → Chat</strong> or the delete icon in the sidebar.</li>
+        <li><strong>A saved video:</strong> Open <strong>Records</strong> and click <strong>Delete</strong> on that video.</li>
+        <li><strong>Your whole account:</strong> Open <strong>Account settings → Delete account</strong>. This deletes your HireReady user record, login sessions, chats, messages, scores, saved videos, AI checkpoints (including during server warm-up), and Neon Auth login record. If any part of deletion fails, HireReady shows an error instead of reporting success.</li>
+      </ul>
+
+      <h2>6. Contact</h2>
+      <p>Questions or deletion requests? Email <a href="mailto:solankikrishn965@gmail.com">solankikrishn965@gmail.com</a>.</p>
+    """
+    return _render_legal_page("Privacy Policy", "privacy", body)
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def terms_page():
+    body = """
+      <h1>HireReady Terms of Service</h1>
+      <p class="updated">Last updated: December 24, 2026</p>
+      <p>By using HireReady, you agree to these short terms:</p>
+      <ol>
+        <li><strong>Practice tool only:</strong> HireReady provides AI-generated interview coaching, coding practice, and feedback. We do not guarantee accuracy, job offers, or interview results. Always review AI code and advice yourself.</li>
+        <li><strong>Your account and content:</strong> Keep your sign-in details safe. You keep ownership of your resume, answers, and recordings, and give HireReady permission to send them to the services listed in our <a href="/privacy">Privacy Policy</a> strictly to run your practice sessions. Only upload content you have the right to share.</li>
+        <li><strong>Fair usage limits:</strong> To keep HireReady free and reliable, limits apply (up to 150 chat messages per day, 10 messages per minute, 10 new sessions per hour, 20 video uploads per hour, plus sign-in and voice limits). Do not abuse, scrape, or overload the service.</li>
+        <li><strong>Availability:</strong> HireReady is provided as is. Features and daily limits may change, pause, or stop at any time.</li>
+        <li><strong>Account removal:</strong> You can delete your account anytime in <strong>Account settings</strong>. We may suspend accounts that abuse the service or try to bypass limits.</li>
+        <li><strong>Contact:</strong> Questions about these terms? Email <a href="mailto:solankikrishn965@gmail.com">solankikrishn965@gmail.com</a>.</li>
+      </ol>
+    """
+    return _render_legal_page("Terms of Service", "terms", body)
 
 
 @app.get("/")

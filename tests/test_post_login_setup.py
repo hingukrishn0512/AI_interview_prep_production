@@ -137,6 +137,59 @@ def test_frontend_post_login_step3_markup():
     assert 'id="start-btn" disabled' in html
     assert 'await enterApp(true)' not in html
     assert 'targetView === "home"' not in html
+    assert '<a href="/privacy">Privacy</a>' in html
+    assert '<a href="/terms">Terms</a>' in html
+
+
+def test_public_privacy_and_terms_and_delete_error():
+    client = TestClient(main.app)
+    r_priv = client.get("/privacy")
+    assert r_priv.status_code == 200, r_priv.text
+    for expected in (
+        "solankikrishn965@gmail.com",
+        "Render",
+        "Neon PostgreSQL",
+        "Redis",
+        "Groq",
+        "Tavily",
+        "edge-tts",
+        "fonts.googleapis.com",
+        "cdn.jsdelivr.net",
+        "storage.googleapis.com",
+        "7 days",
+        "backups",
+        "warm-up",
+    ):
+        assert expected in r_priv.text, f"Missing {expected!r} in /privacy"
+
+    r_terms = client.get("/terms")
+    assert r_terms.status_code == 200, r_terms.text
+    assert "solankikrishn965@gmail.com" in r_terms.text
+    assert "150 chat messages per day" in r_terms.text
+
+    # Account deletion must return 500 and roll back if checkpoint deletion fails
+    test_uid = uuid.uuid4()
+    fake_user = {"sub": str(test_uid), "email": "delcheck@example.com", "name": "DelCheck"}
+    db = _dummy_db()
+    db.scalars = AsyncMock(return_value=[uuid.uuid4()])
+
+    main.app.dependency_overrides[auth.current_user] = lambda: fake_user
+    main.app.dependency_overrides[get_db] = lambda: db
+    try:
+        csrf = main.generate_csrf_token()
+        client.cookies.set(main.CSRF_COOKIE_NAME, csrf)
+        with patch.object(
+            main,
+            "delete_threads_checkpoints_strict",
+            side_effect=RuntimeError("checkpoint DB unreachable"),
+        ):
+            r_fail = client.delete("/auth/account", headers={"X-CSRF-Token": csrf})
+            assert r_fail.status_code == 500, r_fail.text
+            assert "Could not completely delete your account" in r_fail.json()["detail"]
+            assert db.rollback.await_count >= 1
+            assert db.commit.await_count == 0
+    finally:
+        main.app.dependency_overrides.clear()
 
 
 def test_render_production_redirect_origins_and_secure_cookies():
@@ -246,4 +299,5 @@ if __name__ == "__main__":
     test_google_callback_redirects_to_root()
     test_frontend_post_login_step3_markup()
     test_render_production_redirect_origins_and_secure_cookies()
+    test_public_privacy_and_terms_and_delete_error()
     print("ALL_POST_LOGIN_SETUP_TESTS_PASSED")
