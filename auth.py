@@ -87,13 +87,18 @@ async def is_jti_revoked(jti: str) -> bool:
     return False
 
 
+def _request_host(request: Request) -> str:
+    """Resolve effective host behind Render/reverse proxies."""
+    fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+    return fwd_host or request.headers.get("host") or "localhost:8000"
+
+
 def _origin_for_neon(request: Request) -> str:
     origin = request.headers.get("origin", "").strip()
     if origin:
         return origin
     scheme = "https" if is_https_request(request) else "http"
-    host = request.headers.get("host") or "localhost:8000"
-    return f"{scheme}://{host}"
+    return f"{scheme}://{_request_host(request)}"
 
 
 def set_auth_cookies(
@@ -535,8 +540,7 @@ def _google_redirect_uri(request: Request) -> str:
     if configured:
         return configured
     scheme = "https" if is_https_request(request) else "http"
-    host = request.headers.get("host") or "localhost:8000"
-    return f"{scheme}://{host}/auth/google/callback"
+    return f"{scheme}://{_request_host(request)}/auth/google/callback"
 
 
 def _set_oauth_cookie(response: Response, request: Request, state: str, nonce: str, verifier: str, redirect_uri: str) -> None:

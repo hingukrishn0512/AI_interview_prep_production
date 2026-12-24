@@ -170,9 +170,9 @@ def generate_csrf_token() -> str:
 
 
 def is_https_request(request: Request) -> bool:
-    """Return True when the incoming request arrived over HTTPS (direct or proxy)."""
+    """Return True when incoming request is HTTPS (direct, proxy, or production)."""
     proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
-    return request.url.scheme == "https" or proto == "https"
+    return request.url.scheme == "https" or proto == "https" or settings.is_production
 
 
 def wrap_untrusted_text(tag: str, text: str, max_chars: int = 15000) -> str:

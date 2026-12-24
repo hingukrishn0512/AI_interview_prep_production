@@ -139,8 +139,51 @@ def test_frontend_post_login_step3_markup():
     assert 'targetView === "home"' not in html
 
 
+def test_render_production_redirect_origins_and_secure_cookies():
+    from fastapi import Response as _Resp
+    from starlette.requests import Request as _Req
+
+    render_origin = "https://ai-interview-prep-production.onrender.com"
+    with (
+        patch.object(auth.settings, "environment", "production"),
+        patch.object(auth.settings, "allowed_origins", render_origin + "/"),
+        patch.object(auth.settings, "google_redirect_uri", ""),
+    ):
+        assert auth.settings.parsed_allowed_origins == [render_origin]
+
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "scheme": "http",
+            "path": "/auth/google/start",
+            "headers": [
+                (b"host", b"internal-container:10000"),
+                (b"x-forwarded-host", b"ai-interview-prep-production.onrender.com"),
+                (b"x-forwarded-proto", b"https"),
+            ],
+        }
+        req = _Req(scope)
+        assert auth._google_redirect_uri(req) == f"{render_origin}/auth/google/callback"
+        assert main._is_trusted_origin(req, render_origin) is True
+        assert main._is_trusted_origin(req, "https://evil.example.com") is False
+
+        resp = _Resp()
+        auth.set_auth_cookies(
+            resp,
+            req,
+            {"sub": str(uuid.uuid4()), "email": "render@example.com", "name": "Render"},
+        )
+        cookies = "\n".join(resp.headers.getlist("set-cookie"))
+        assert "hr_session=" in cookies
+        assert "hr_csrf=" in cookies
+        assert "HttpOnly" in cookies
+        assert "Secure" in cookies
+        assert "SameSite=lax" in cookies
+
+
 if __name__ == "__main__":
     test_saved_resume_and_session_validation()
     test_google_callback_redirects_to_root()
     test_frontend_post_login_step3_markup()
+    test_render_production_redirect_origins_and_secure_cookies()
     print("ALL_POST_LOGIN_SETUP_TESTS_PASSED")
