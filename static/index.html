@@ -2175,9 +2175,15 @@
     transition: background 0.15s, transform 0.12s;
   }
   .iv-record-btn:hover:not(:disabled) { background: var(--btn-primary-hover); }
+  @keyframes hrMicPulse {
+    0% { box-shadow: 0 0 0 0 rgba(240, 106, 106, 0.52); }
+    70% { box-shadow: 0 0 0 12px rgba(240, 106, 106, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(240, 106, 106, 0); }
+  }
   .iv-record-btn.recording {
     background: var(--danger);
     color: #0E1420;
+    animation: hrMicPulse 1.35s ease-out infinite;
   }
   .iv-record-btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .iv-text-row { display: flex; gap: 8px; }
@@ -2773,8 +2779,122 @@
     font-weight: 500;
     color: var(--text-secondary);
   }
+  /* Step 5: Subtle UI motion, skeletons, press feedback, and #FFC857 SVG doodles */
+  .btn-auth-submit,
+  .btn-action-small,
+  .mode-card-btn,
+  .empty-prompt-btn,
+  .prompt-chip,
+  .sidebar-new-btn,
+  .iv-end-btn,
+  .ed-cta-btn,
+  .ed-google-btn,
+  .ed-email-btn {
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+  .btn-auth-submit:active:not(:disabled),
+  .btn-action-small:active:not(:disabled),
+  .mode-card-btn:active:not(:disabled),
+  .empty-prompt-btn:active:not(:disabled),
+  .prompt-chip:active:not(:disabled),
+  .sidebar-new-btn:active:not(:disabled),
+  .iv-record-btn:active:not(:disabled),
+  .iv-end-btn:active:not(:disabled),
+  .ed-cta-btn:active:not(:disabled),
+  .ed-google-btn:active:not(:disabled),
+  .ed-email-btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  @keyframes hrViewFade {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  .view-panel.view-entering {
+    animation: hrViewFade 0.2s ease-out;
+  }
+
+  @keyframes hrSkelShimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  .hr-skel {
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .hr-skel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(238, 241, 246, 0.06), transparent);
+    animation: hrSkelShimmer 1.3s ease-in-out infinite;
+  }
+  .hr-skel-stat { height: 68px; }
+  .hr-skel-row { height: 58px; }
+  .hr-skel-rec-card { height: 220px; }
+
+  .role-doodle-wrap {
+    position: relative;
+    display: inline-block;
+    color: var(--text-primary);
+    font-weight: 600;
+    padding-bottom: 5px;
+  }
+  .role-doodle-svg {
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: -1px;
+    width: calc(100% + 4px);
+    height: 10px;
+    pointer-events: none;
+  }
+  @keyframes hrDrawLine {
+    from { stroke-dashoffset: 120; }
+    to { stroke-dashoffset: 0; }
+  }
+  .role-doodle-svg path {
+    stroke-dasharray: 120;
+    stroke-dashoffset: 0;
+    animation: hrDrawLine 0.55s ease-out;
+  }
+  .empty-doodle-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    padding: 18px 12px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .auth-boot-spinner { animation: none; }
+    .auth-boot-spinner,
+    .typing-wave span,
+    .view-panel.view-entering,
+    .iv-record-btn.recording,
+    .role-doodle-svg path,
+    .hr-skel::after {
+      animation: none !important;
+    }
+    *:active {
+      transform: none !important;
+    }
+    .btn-auth-submit,
+    .btn-action-small,
+    .mode-card-btn,
+    .empty-prompt-btn,
+    .prompt-chip,
+    .sidebar-new-btn,
+    .iv-record-btn,
+    .iv-end-btn,
+    .ed-cta-btn,
+    .ed-google-btn,
+    .ed-email-btn {
+      transition: none !important;
+    }
   }
 </style>
 </head>
@@ -3104,7 +3224,7 @@
       <div class="setup-container">
         <div class="setup-head">
           <h2>Start a practice session</h2>
-          <p>Add your target job and resume so questions fit you.</p>
+          <p>Add your target company, <span class="role-doodle-wrap">target role<svg class="role-doodle-svg" viewBox="0 0 112 10" fill="none" aria-hidden="true"><path d="M2 7.5C28 2.5 76 2 110 6.8" stroke="#FFC857" stroke-width="2.6" stroke-linecap="round"/></svg></span>, and resume so questions fit you.</p>
         </div>
 
         <div class="setup-grid-2">
@@ -4187,6 +4307,16 @@
     viewInterview.style.display = view === "interview" ? "flex" : "none";
     viewRecords.style.display = view === "records" ? "flex" : "none";
 
+    [viewHome, viewSetup, viewChat, viewInterview, viewRecords].forEach((panel) => {
+      panel?.classList.remove("view-entering");
+    });
+    const activePanelMap = { home: viewHome, setup: viewSetup, chat: viewChat, interview: viewInterview, records: viewRecords };
+    const activePanel = activePanelMap[view];
+    if (activePanel) {
+      void activePanel.offsetWidth;
+      activePanel.classList.add("view-entering");
+    }
+
     sidebar.style.display = view === "auth" ? "none" : "flex";
     sidebarToggleBtn.style.display = view === "auth" ? "none" : "flex";
     updateSidebarActiveState(view);
@@ -4532,6 +4662,45 @@
     el.style.display = "block";
   }
 
+  let homeScoresCountedOnce = false;
+
+  function renderHomeEmptyMessage(text) {
+    homePastEmpty.style.display = "block";
+    homePastEmpty.innerHTML = `
+      <div class="empty-doodle-box">
+        <svg width="58" height="46" viewBox="0 0 58 46" fill="none" aria-hidden="true">
+          <rect x="8" y="24" width="9" height="14" rx="3" stroke="#5B8CFF" stroke-width="2.2"/>
+          <rect x="24" y="16" width="9" height="22" rx="3" stroke="#5B8CFF" stroke-width="2.2"/>
+          <rect x="40" y="9" width="9" height="29" rx="3" stroke="#FFC857" stroke-width="2.2"/>
+          <path d="M10 18L26 11L44 4" stroke="#FFC857" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 3"/>
+        </svg>
+        <div style="max-width:420px; color:var(--text-secondary);">${escapeHtml(text)}</div>
+      </div>
+    `;
+  }
+
+  function animateHomeScoresOnce() {
+    if (homeScoresCountedOnce) return;
+    homeScoresCountedOnce = true;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const nodes = Array.from(homeStatsGrid.querySelectorAll(".val[data-count]"));
+    if (reduced || !nodes.length) return;
+
+    const start = performance.now();
+    const duration = 520;
+    function frame(now) {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      nodes.forEach((node) => {
+        const target = Number(node.dataset.count || 0);
+        const suffix = node.dataset.suffix || "";
+        node.textContent = `${Math.round(target * eased)}${suffix}`;
+      });
+      if (progress < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
   async function refreshPastInterviewsView(renderFull = false) {
     try {
       if (!Array.isArray(sessionsCache) || sessionsCache.length === 0) {
@@ -4540,10 +4709,15 @@
           homeStatsGrid.innerHTML = "";
           homeInsightGrid.style.display = "none";
           homePastList.innerHTML = "";
-          homePastEmpty.style.display = "block";
-          homePastEmpty.textContent = "No mock interviews recorded yet.";
+          renderHomeEmptyMessage("No mock interviews recorded yet.");
         }
         return false;
+      }
+      if (renderFull && !homeStatsGrid.querySelector(".iv-stat-box")) {
+        homePastEmpty.style.display = "none";
+        homeInsightGrid.style.display = "none";
+        homeStatsGrid.innerHTML = Array.from({ length: 6 }, () => `<div class="hr-skel hr-skel-stat" aria-hidden="true"></div>`).join("");
+        homePastList.innerHTML = Array.from({ length: 2 }, () => `<div class="hr-skel hr-skel-row" aria-hidden="true"></div>`).join("");
       }
       const recentSubset = sessionsCache.slice(0, 8);
       const lists = await Promise.all(
@@ -4572,10 +4746,11 @@
       if (scored.length === 0) {
         homeStatsGrid.innerHTML = "";
         homeInsightGrid.style.display = "none";
-        homePastEmpty.style.display = "block";
-        homePastEmpty.textContent = allPast.length === 0
-          ? "No mock interviews recorded yet."
-          : "Complete a mock interview and answer at least one question to see your score analysis and improvement areas.";
+        renderHomeEmptyMessage(
+          allPast.length === 0
+            ? "No mock interviews recorded yet."
+            : "Complete a mock interview and answer at least one question to see your score analysis and improvement areas."
+        );
       } else {
         homePastEmpty.style.display = "none";
         const avgs = {
@@ -4585,14 +4760,17 @@
           communication: avg("communication_score"),
           integrity: avg("integrity_score"),
         };
+        const statAttr = (val, suffix = "") =>
+          val !== null && val !== undefined ? `data-count="${val}" data-suffix="${suffix}"` : "";
         homeStatsGrid.innerHTML = `
-          <div class="iv-stat-box"><div class="label">Scored Mocks</div><div class="val">${scored.length}</div></div>
-          <div class="iv-stat-box"><div class="label">Avg Overall</div><div class="val mid">${avgs.overall ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Answers</div><div class="val">${avgs.correctness ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Confidence</div><div class="val">${avgs.confidence ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Speaking</div><div class="val">${avgs.communication ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Focus</div><div class="val">${avgs.integrity ?? 100}%</div></div>
+          <div class="iv-stat-box"><div class="label">Scored Mocks</div><div class="val" ${statAttr(scored.length)}>${scored.length}</div></div>
+          <div class="iv-stat-box"><div class="label">Avg Overall</div><div class="val mid" ${statAttr(avgs.overall, "%")}>${avgs.overall ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Answers</div><div class="val" ${statAttr(avgs.correctness, "%")}>${avgs.correctness ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Confidence</div><div class="val" ${statAttr(avgs.confidence, "%")}>${avgs.confidence ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Speaking</div><div class="val" ${statAttr(avgs.communication, "%")}>${avgs.communication ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Focus</div><div class="val" ${statAttr(avgs.integrity ?? 100, "%")}>${avgs.integrity ?? 100}%</div></div>
         `;
+        animateHomeScoresOnce();
 
         // Identify lagging dimensions from real average scores and attach targeted practice focus
         const dimPairs = [
@@ -4816,6 +4994,7 @@
     hasSavedResume = false;
     selectedResumeFile = null;
     setupBusy = false;
+    homeScoresCountedOnce = false;
     accountMenuPopover?.classList.remove("open");
     accountMenuTrigger?.setAttribute("aria-expanded", "false");
     topDeleteDropdown?.classList.remove("open");
@@ -5388,6 +5567,12 @@
     card.className = "chat-empty-state";
     card.id = "chat-empty-state";
     card.innerHTML = `
+      <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true" style="margin:0 auto 10px; display:block;">
+        <rect x="6" y="10" width="34" height="24" rx="7" stroke="#5B8CFF" stroke-width="2.2"/>
+        <path d="M16 34L12 40L22 34" stroke="#5B8CFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 20H32M14 26H25" stroke="#9AA5B8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M46 6V14M42 10H50" stroke="#FFC857" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
       <h2>${escapeHtml(heading)}</h2>
       <p>Click a starter prompt below or type any question to begin.</p>
       <div class="empty-prompts-grid">

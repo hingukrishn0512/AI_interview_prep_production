@@ -1359,14 +1359,27 @@ async function loadAccountRecords() {
   const statusEl = el("records-status");
   if (!listEl) return;
   if (statusEl) statusEl.textContent = "Loading saved recordings...";
-  listEl.innerHTML = "";
+  listEl.innerHTML = Array.from({ length: 3 }, () => `<div class="hr-skel hr-skel-rec-card" aria-hidden="true"></div>`).join("");
 
   try {
     const res = await authFetch(`${getApiBase()}/recordings`);
     if (!res.ok) throw new Error("Couldn't fetch records.");
     const items = await res.json();
+    listEl.innerHTML = "";
     if (!items.length) {
-      if (statusEl) statusEl.textContent = "No saved recordings yet. Enable 'Record Interview Video' before starting a mock interview.";
+      if (statusEl) statusEl.textContent = "";
+      listEl.innerHTML = `
+        <div class="empty-doodle-box" style="grid-column:1 / -1; background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:28px 20px;">
+          <svg width="56" height="48" viewBox="0 0 56 48" fill="none" aria-hidden="true">
+            <rect x="6" y="13" width="32" height="24" rx="5" stroke="#5B8CFF" stroke-width="2.2"/>
+            <path d="M38 20L50 14V34L38 28V20Z" stroke="#5B8CFF" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M12 8C20 4 30 4 38 8" stroke="#FFC857" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="46" cy="9" r="2.2" fill="#FFC857"/>
+          </svg>
+          <div style="font-size:14.5px; font-weight:600; color:var(--text-primary);">No saved recordings yet</div>
+          <div style="font-size:13px; color:var(--text-secondary); max-width:380px;">Switch <strong>Record Interview Video</strong> ON before starting a mock interview to review your camera presence and voice here.</div>
+        </div>
+      `;
       return;
     }
     if (statusEl) statusEl.textContent = `${items.length} saved recording(s)`;

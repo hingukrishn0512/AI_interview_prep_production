@@ -139,6 +139,17 @@ def test_frontend_post_login_step3_markup():
     assert 'targetView === "home"' not in html
     assert '<a href="/privacy">Privacy</a>' in html
     assert '<a href="/terms">Terms</a>' in html
+    assert "role-doodle-svg" in html
+    assert "#FFC857" in html
+    assert "hrMicPulse" in html
+    assert "hrSkelShimmer" in html
+    assert "view-entering" in html
+    assert "animateHomeScoresOnce" in html
+    assert "prefers-reduced-motion" in html
+
+    iv_js = (ROOT / "static" / "interview.js").read_text(encoding="utf-8")
+    assert "hr-skel-rec-card" in iv_js
+    assert "#FFC857" in iv_js
 
 
 def test_public_privacy_and_terms_and_delete_error():
