@@ -111,8 +111,8 @@ export class ProctorMonitor {
     window.addEventListener("focus", this._onFocus);
     document.addEventListener("paste", this._onPaste);
 
-    this.onFaceState({ faces: 1, label: "Camera On • Calibrating...", level: "ok" });
-    this.onStatusChange("Camera & Tab Monitor Active", "ok");
+    this.onFaceState({ faces: 1, label: "Camera on • Getting ready...", level: "ok" });
+    this.onStatusChange("Camera and tab check is on", "ok");
     this._initFaceDetector();
 
     this.checkTimer = setInterval(() => this._inspectFrame(), 450);
@@ -140,12 +140,12 @@ export class ProctorMonitor {
         minTrackingConfidence: 0.6,
       });
       if (this.active) {
-        this.onStatusChange("AI Face & Tab Monitor Active", "ok");
+        this.onStatusChange("Face and tab check is on", "ok");
       }
     } catch (err) {
-      console.warn("MediaPipe FaceLandmarker unavailable, using camera+tab proctoring:", err);
+      console.warn("MediaPipe FaceLandmarker unavailable, using camera+tab check:", err);
       if (this.active) {
-        this.onFaceState({ faces: 1, label: "Camera On • Tab Monitor Active", level: "ok" });
+        this.onFaceState({ faces: 1, label: "Camera on • Tab check is on", level: "ok" });
       }
     }
   }

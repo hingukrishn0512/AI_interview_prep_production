@@ -13,7 +13,7 @@ import interview_engine as ie
 from auth import current_user
 from db.models import ChatSession, InterviewRecording, InterviewTurn, MockInterview, ProctorEvent
 from db.session import get_db
-from ratelimit import chat_per_minute
+from ratelimit import chat_per_day, chat_per_minute, recording_per_hour, tts_per_minute
 
 logger = logging.getLogger("interview_coach.interview_api")
 
@@ -28,6 +28,7 @@ _AVOID_CACHE: dict[str, list[str]] = {}
 
 
 def _audio_filename(upload: UploadFile) -> str:
+    """Return a fixed safe audio filename based strictly on allowlisted MIME types."""
     ct = (upload.content_type or "").lower()
     if "mp4" in ct or "m4a" in ct:
         return "answer.mp4"
@@ -35,7 +36,7 @@ def _audio_filename(upload: UploadFile) -> str:
         return "answer.ogg"
     if "wav" in ct:
         return "answer.wav"
-    return upload.filename or "answer.webm"
+    return "answer.webm"
 
 
 def _compute_max_turns(projects: list[str]) -> int:
@@ -247,7 +248,7 @@ async def _finalize_interview(
     return _serialize_report(reloaded)
 
 
-@router.post("/interview/start")
+@router.post("/interview/start", dependencies=[Depends(chat_per_day)])
 async def start_interview(
     body: StartInterviewIn,
     user: dict = Depends(chat_per_minute),
@@ -340,10 +341,10 @@ async def start_interview(
     }
 
 
-@router.post("/interview/tts")
+@router.post("/interview/tts", dependencies=[Depends(chat_per_day)])
 async def tts_audio(
     body: TtsIn,
-    user: dict = Depends(current_user),
+    user: dict = Depends(tts_per_minute),
 ):
     try:
         mp3_bytes = await asyncio.wait_for(ie.synthesize_speech(body.text), timeout=12.0)
@@ -356,11 +357,11 @@ async def tts_audio(
     return Response(content=mp3_bytes, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
-@router.post("/interview/{interview_id}/answer")
+@router.post("/interview/{interview_id}/answer", dependencies=[Depends(chat_per_day)])
 async def submit_interview_answer(
     interview_id: str,
     audio: UploadFile | None = File(None),
-    transcript_override: str = Form(""),
+    transcript_override: str = Form("", max_length=4000),
     duration_sec: float | None = Form(None),
     audio_stability: int | None = Form(None),
     was_interrupted: bool = Form(False),
@@ -624,7 +625,7 @@ async def upload_interview_recording(
     interview_id: str,
     video: UploadFile = File(...),
     duration_sec: float | None = Form(None),
-    user: dict = Depends(current_user),
+    user: dict = Depends(recording_per_hour),
     db: AsyncSession = Depends(get_db),
 ):
     interview = await _get_owned_interview(db, interview_id, user["sub"])
@@ -634,7 +635,8 @@ async def upload_interview_recording(
     if len(data) < 256:
         raise HTTPException(status_code=400, detail="Video recording was empty.")
 
-    mime_type = (video.content_type or "video/webm").split(";")[0].strip() or "video/webm"
+    raw_mime = (video.content_type or "video/webm").split(";")[0].strip().lower()
+    mime_type = raw_mime if raw_mime in ("video/webm", "video/mp4") else "video/webm"
     title = interview.session.title if interview.session else "Mock Interview Recording"
 
     rec = InterviewRecording(

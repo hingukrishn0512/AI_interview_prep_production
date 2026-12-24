@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235B8CFF'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-weight='800' font-size='28' fill='%230E1420'%3EHR%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Libre+Caslon+Text:wght@400&family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <style>
   /* Design System Variables (Step 1) */
   :root {
@@ -623,6 +623,18 @@
     background: var(--btn-primary-hover);
     color: var(--btn-primary-text);
   }
+  .btn-action-small.danger-outline {
+    background: rgba(244, 113, 116, 0.12);
+    border-color: rgba(244, 113, 116, 0.45);
+    color: var(--danger);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .btn-action-small.danger-outline:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #0E1420;
+  }
 
   /* Screens inside main viewport */
   .view-panel {
@@ -632,196 +644,458 @@
     overflow-y: auto;
   }
 
-  /* --- Auth View (Two columns on laptop: product overview + form) --- */
-  #view-auth {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 24px;
+  /* --- Auth / Editorial Landing Page Mode Scroll --- */
+  html:has(body.auth-mode) {
+    height: auto;
+    min-height: 100dvh;
+    background-color: #FBFCFD;
+    overflow-x: hidden;
+    overflow-y: visible;
+    scroll-behavior: smooth;
   }
-  .auth-layout {
+  body.auth-mode {
+    height: auto;
+    min-height: 100dvh;
+    background-color: #FBFCFD;
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html:has(body.auth-mode) { scroll-behavior: auto; }
+  }
+  .app-shell.auth-mode {
     width: 100%;
-    max-width: 940px;
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 410px);
-    gap: 44px;
+    height: auto;
+    min-height: 100dvh;
+    background-color: #FBFCFD;
+    overflow: visible;
+  }
+  .app-shell.auth-mode #main-viewport {
+    height: auto;
+    min-height: 100dvh;
+    background-color: #FBFCFD;
+    overflow: visible;
+  }
+  body.auth-mode .top-bar { display: none; }
+
+  /* --- Landing Page (Scoped strictly to #view-auth) --- */
+  #view-auth {
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    background: #FBFCFD;
+    color: #14213D;
+    font: 18px/1.6 'Source Sans 3', sans-serif;
+    padding: 0;
+    overflow: visible;
+  }
+  #view-auth h1,
+  #view-auth h2,
+  #view-auth h3,
+  .ed-serif {
+    font-family: 'Libre Caslon Text', Georgia, serif;
+    font-weight: 400;
+    letter-spacing: normal;
+    color: #14213D;
+    margin: 0;
+  }
+  #view-auth a { color: #1F4E9C; text-decoration: underline; text-underline-offset: 3px; }
+  #view-auth a:hover { color: #14213D; }
+  .ed-wrap {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .ed-header { border-bottom: 1px solid #D5DAE3; }
+  .ed-header-inner {
+    padding-top: 20px;
+    padding-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: space-between;
     align-items: center;
   }
-  .auth-hero {
+  .ed-brand {
+    font-family: 'Libre Caslon Text', Georgia, serif;
+    font-weight: 400;
+    font-size: 26px;
+    line-height: 1.2;
+    color: #14213D;
+  }
+  .ed-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    font-size: 16px;
+  }
+  #view-auth .ed-nav a {
+    color: #1F4E9C;
+    text-decoration: none;
+  }
+  #view-auth .ed-nav a:hover,
+  #view-auth .ed-nav a:focus-visible {
+    color: #14213D;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  #view-auth .ed-nav a:focus-visible {
+    outline: 2px solid #1F4E9C;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  .ed-hero {
+    padding-top: 56px;
+    padding-bottom: 56px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 40px 56px;
+    align-items: center;
+  }
+  @media (min-width: 768px) {
+    /* Keep the dark interviewer band below the initial desktop/laptop screen */
+    .ed-hero {
+      min-height: calc(100dvh - 68px);
+    }
+  }
+  .ed-hero-copy { flex: 1 1 420px; max-width: 560px; min-width: 0; }
+  .ed-hero-copy h1 {
+    font-size: clamp(36px, 4vw, 52px);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .ed-hero-sub {
+    max-width: 520px;
+    margin: 20px 0 0;
+    font-size: 20px;
+    line-height: 1.5;
+    color: #4A556B;
+  }
+  .ed-signin-col {
+    flex: 1 1 320px;
+    max-width: 420px;
+    width: 100%;
+    margin-left: auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Override auth widget styles inside light landing page */
+  #view-auth .auth-step {
     display: flex;
     flex-direction: column;
     gap: 16px;
     min-width: 0;
   }
-  .auth-hero-brand {
+  #view-auth .auth-google-slot { display: flex; flex-direction: column; gap: 10px; }
+  #view-auth .btn-auth-google {
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+    padding: 0 24px;
+    border-radius: 4px;
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
-    font-weight: 700;
-    font-size: 16px;
-    color: var(--text-primary);
+    font: 600 16px 'Source Sans 3', sans-serif;
+    cursor: pointer;
+    background: #FFFFFF;
+    color: #14213D;
+    border: 1px solid #8C96A8;
   }
-  .auth-hero-title {
-    font-family: var(--font-serif);
-    font-size: 32px;
-    line-height: 1.22;
-    font-weight: 600;
-    color: var(--text-primary);
-    letter-spacing: -0.01em;
+  #view-auth .btn-auth-google:hover:not(:disabled) {
+    background: #F4F6FA;
+    border-color: #14213D;
   }
-  .auth-hero-desc {
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--text-secondary);
-    max-width: 460px;
+  #view-auth .btn-auth-google:focus-visible {
+    outline: 2px solid #1F4E9C;
+    outline-offset: 2px;
   }
-  .auth-hero-points {
-    list-style: none;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 4px;
-  }
-  .auth-hero-points li {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 13.5px;
-    line-height: 1.45;
-    color: var(--text-primary);
-  }
-  .auth-hero-dot {
-    width: 7px;
-    height: 7px;
+  #view-auth .btn-auth-google:disabled { opacity: 0.7; cursor: wait; }
+  #view-auth .google-btn-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(20, 33, 61, 0.25);
+    border-top-color: #14213D;
     border-radius: 50%;
-    background: var(--success);
-    margin-top: 6px;
+    animation: authSpin 0.7s linear infinite;
     flex-shrink: 0;
   }
-  @media (max-width: 900px) {
-    .auth-layout {
-      grid-template-columns: 1fr;
-      max-width: 440px;
-      gap: 22px;
-    }
-    .auth-hero-title { font-size: 25px; }
+  #view-auth .auth-field { display: flex; flex-direction: column; gap: 6px; }
+  #view-auth .auth-field label {
+    font-size: 16px;
+    font-weight: 400;
+    color: #14213D;
   }
-  .auth-card {
-    width: 100%;
-    max-width: 420px;
-    margin: 0 auto;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 32px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    box-shadow: var(--shadow-card);
-  }
-  .auth-brand-badge {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 2px;
-  }
-  .auth-brand-badge .brand-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 17px;
-    border-radius: 10px;
-  }
-  .auth-card h2 {
-    font-size: 24px;
-    font-weight: 600;
-    text-align: center;
-    color: var(--text-primary);
-  }
-  .auth-card-subtitle {
-    font-size: 13.5px;
-    color: var(--text-secondary);
-    text-align: center;
-    margin-top: -10px;
-    line-height: 1.5;
-  }
-
-  .auth-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 3px;
-    gap: 4px;
-  }
-  .auth-tab-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    padding: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: inherit;
-    transition: background 0.15s, color 0.15s;
-  }
-  .auth-tab-btn.active {
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    font-weight: 600;
-  }
-
-  .auth-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .auth-field label {
-    font-size: 12px;
-    color: var(--text-secondary);
-    font-weight: 500;
-  }
-  .auth-input-wrapper {
+  #view-auth .auth-input-wrapper {
     position: relative;
     display: flex;
     align-items: center;
   }
+  #view-auth .auth-field input {
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+    box-sizing: border-box;
+    border: 1px solid #8C96A8;
+    border-radius: 4px;
+    padding: 0 14px;
+    font: 16px 'Source Sans 3', sans-serif;
+    background: #FFFFFF;
+    color: #14213D;
+    outline: none;
+  }
+  #view-auth .auth-field input.has-pw-toggle { padding-right: 42px; }
+  #view-auth .auth-field input::placeholder { color: #6B768B; }
+  #view-auth .auth-field input:focus {
+    border-color: #1F4E9C;
+    outline: 2px solid #1F4E9C;
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+  #view-auth .auth-field input.input-error {
+    border-color: #B42318;
+    box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.16);
+  }
+  #view-auth input:-webkit-autofill,
+  #view-auth input:-webkit-autofill:hover,
+  #view-auth input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #14213D !important;
+    -webkit-box-shadow: 0 0 0px 1000px #FFFFFF inset !important;
+  }
+  #view-auth .btn-toggle-pw {
+    position: absolute;
+    right: 10px;
+    background: none;
+    border: none;
+    color: #4A556B;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+  }
+  #view-auth .btn-toggle-pw:hover { color: #14213D; }
+  #view-auth .btn-auth-submit {
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+    padding: 0 24px;
+    border-radius: 4px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font: 600 16px 'Source Sans 3', sans-serif;
+    cursor: pointer;
+    background: #14213D;
+    color: #FFFFFF;
+    border: 0;
+  }
+  #view-auth .btn-auth-submit:hover:not(:disabled) { background: #1F4E9C; }
+  #view-auth .btn-auth-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+  #view-auth .auth-email-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    background: #EEF1F6;
+    border: 1px solid #D5DAE3;
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 15px;
+    color: #14213D;
+  }
+  #view-auth .auth-email-pill span { min-width: 0; flex: 1; }
+  #view-auth .btn-link-inline {
+    background: none;
+    border: none;
+    color: #1F4E9C;
+    font: 600 15px 'Source Sans 3', sans-serif;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 2px 4px;
+  }
+  #view-auth .btn-link-inline:hover { text-decoration: underline; }
+  #view-auth .auth-inline-error,
+  #view-auth .error-text {
+    color: #B42318;
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  #view-auth .auth-link-box {
+    background: #EEF1F6;
+    border: 1px solid #D5DAE3;
+    border-radius: 4px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #view-auth .auth-link-msg { font-size: 15px; color: #4A556B; line-height: 1.45; margin: 0; }
+  #view-auth .auth-link-actions { display: flex; gap: 10px; }
+  #view-auth .auth-link-actions .btn-auth-submit { flex: 1; }
+  #view-auth .btn-auth-cancel {
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 4px;
+    background: #FFFFFF;
+    border: 1px solid #8C96A8;
+    color: #14213D;
+    font: 600 15px 'Source Sans 3', sans-serif;
+    cursor: pointer;
+  }
+  #view-auth .btn-auth-cancel:hover { background: #F4F6FA; }
+
+  .ed-note { margin: 0; font-size: 15px; color: #4A556B; }
+  .ed-figure { margin: 0; background: #171A22; padding: 28px 32px; }
+  .ed-figure img { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; }
+  .ed-figure figcaption { max-width: 620px; margin: 12px auto 0; color: #C5CCDA; font-size: 16px; }
+  .ed-features { padding-top: 96px; padding-bottom: 56px; }
+  .ed-sec-h2 { font-size: 38px; line-height: 1.2; margin-bottom: 32px !important; }
+  .ed-feat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 48px;
+    padding: 28px 0;
+    border-top: 1px solid #D5DAE3;
+  }
+  .ed-feat-row h3 { font-size: 24px; line-height: 1.3; flex: 1 1 280px; }
+  .ed-feat-row p { margin: 0; flex: 2 1 320px; color: #4A556B; }
+  .ed-how { padding-top: 40px; padding-bottom: 96px; }
+  .ed-how-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 40px;
+  }
+  .ed-how-item {
+    flex: 1 1 260px;
+    border-top: 2px solid #14213D;
+    padding-top: 20px;
+  }
+  .ed-how-num {
+    font-family: 'Libre Caslon Text', Georgia, serif;
+    font-size: 40px;
+    line-height: 1.1;
+    color: #1F4E9C;
+  }
+  .ed-how-item h3 { font-size: 22px; margin: 8px 0 !important; }
+  .ed-how-item p { margin: 0; color: #4A556B; }
+  .ed-band-grey { background: #EEF1F6; }
+  .ed-band-inner {
+    padding-top: 72px;
+    padding-bottom: 72px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ed-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 4px;
+    box-sizing: border-box;
+    font: 600 16px 'Source Sans 3', sans-serif;
+    cursor: pointer;
+    background: #14213D;
+    color: #FFFFFF !important;
+    border: 0;
+    text-decoration: none !important;
+  }
+  .ed-cta-btn:hover { background: #1F4E9C; color: #FFFFFF !important; }
+  .ed-footer {
+    padding-top: 32px;
+    padding-bottom: 32px;
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 15px;
+    color: #14213D;
+  }
+  .ed-footer-btn {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: 15px 'Source Sans 3', sans-serif;
+    color: #1F4E9C;
+    cursor: pointer;
+  }
+  .ed-footer-btn:hover { color: #14213D; text-decoration: underline; }
+
+  /* Shared button/input classes kept intact for dark Setup & Briefing screens */
+  .auth-field { display: flex; flex-direction: column; gap: 5px; }
+  .auth-field label { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+  .auth-input-wrapper { position: relative; display: flex; align-items: center; }
   .auth-field input {
     width: 100%;
+    height: 44px;
+    box-sizing: border-box;
     background: var(--bg-input);
     border: 1px solid var(--border-strong);
     border-radius: 10px;
-    padding: 12px 14px;
+    padding: 0 14px;
     color: var(--text-primary);
     font-family: inherit;
     font-size: 14px;
     outline: none;
     transition: border-color 0.15s, box-shadow 0.15s;
   }
-  .auth-field input:focus {
-    border-color: var(--accent);
-    box-shadow: var(--focus-ring);
-  }
-
+  .auth-field input:focus { border-color: var(--accent); box-shadow: var(--focus-ring); }
+  .auth-inline-error { display: none; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 2px; }
+  .auth-inline-error.visible { display: flex; }
   .btn-auth-submit {
+    width: 100%;
+    height: 44px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
     border: none;
     border-radius: 10px;
-    padding: 13px 16px;
+    padding: 0 16px;
     font-size: 14.5px;
     font-weight: 700;
     cursor: pointer;
-    margin-top: 4px;
     font-family: inherit;
     transition: background 0.15s, transform 0.12s;
   }
   .btn-auth-submit:hover { background: var(--btn-primary-hover); }
   .btn-auth-submit:active { transform: translateY(1px); }
   .btn-auth-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+  @keyframes authSpin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 840px) {
+    .ed-hero-copy, .ed-signin-col { flex-basis: 100%; max-width: 100%; margin-left: 0; }
+    .ed-signin-col { max-width: 420px; }
+  }
+  @media (max-width: 640px) {
+    .ed-wrap { padding-left: 20px; padding-right: 20px; }
+    .ed-hero { padding-top: 32px; padding-bottom: 32px; gap: 28px; }
+    .ed-signin-col { max-width: 100%; }
+    .ed-figure { padding: 20px; }
+    .ed-features { padding-top: 56px; padding-bottom: 36px; }
+    .ed-sec-h2 { font-size: 30px; }
+    .ed-how { padding-top: 28px; padding-bottom: 56px; }
+    .ed-band-inner { padding-top: 48px; padding-bottom: 48px; }
+  }
 
   /* Chrome autofill background fix - keeps background dark */
   input:-webkit-autofill,
@@ -1330,6 +1604,8 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
+    max-height: 120px;
+    overflow-y: auto;
   }
   .prompt-chip {
     background: var(--bg-surface);
@@ -1342,6 +1618,15 @@
     font-family: inherit;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
     user-select: none;
+  }
+  .prompt-chip.dsa-step-chip {
+    border-color: rgba(91, 140, 255, 0.45);
+    color: var(--text-primary);
+    background: rgba(91, 140, 255, 0.1);
+  }
+  .prompt-chip.dsa-step-chip:hover {
+    background: rgba(91, 140, 255, 0.22);
+    border-color: var(--accent);
   }
   .prompt-chip:hover {
     background: var(--bg-hover);
@@ -1400,7 +1685,7 @@
     .message-row.user .msg-body {
       max-width: 86%;
     }
-    .setup-container, .auth-card {
+    .setup-container {
       padding: 24px 18px;
     }
   }
@@ -2275,11 +2560,49 @@
   }
   .dsa-card-head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
-  .dsa-card-title { font-family: var(--font-serif); font-size: 18px; font-weight: 600; color: var(--text-primary); }
+  .dsa-card-title { font-family: var(--font-serif); font-size: 19px; font-weight: 600; color: var(--text-primary); }
+  .dsa-badges-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dsa-badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+  }
+  .dsa-badge.source-ai {
+    color: #FFC857;
+    border-color: rgba(255, 200, 87, 0.45);
+    background: rgba(255, 200, 87, 0.12);
+  }
+  .dsa-badge.source-lc {
+    color: var(--accent);
+    border-color: rgba(91, 140, 255, 0.45);
+    background: rgba(91, 140, 255, 0.12);
+  }
+  .dsa-badge.diff-easy { color: var(--success); border-color: rgba(60, 201, 142, 0.45); background: var(--success-soft); }
+  .dsa-badge.diff-medium { color: var(--warning); border-color: rgba(245, 184, 65, 0.45); background: var(--warning-soft); }
+  .dsa-badge.diff-hard { color: var(--danger); border-color: rgba(244, 113, 116, 0.45); background: var(--danger-soft); }
+  .dsa-lc-link {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(91, 140, 255, 0.35);
+  }
+  .dsa-lc-link:hover { background: rgba(91, 140, 255, 0.12); text-decoration: underline; }
   .dsa-card-body { font-size: 15px; line-height: 1.65; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
   .dsa-examples-box {
     background: var(--bg-input);
@@ -2291,12 +2614,33 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .dsa-constraints {
+  .dsa-constraints, .dsa-key-points {
     font-size: 14px;
     line-height: 1.6;
     color: var(--text-secondary);
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .dsa-reveal-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .dsa-solution-warn {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #FFC857;
+    background: rgba(255, 200, 87, 0.12);
+    border: 1px solid rgba(255, 200, 87, 0.4);
+    border-radius: 6px;
+    padding: 3px 8px;
+    margin-bottom: 8px;
   }
   .dsa-section-label {
     font-size: 11px;
@@ -2385,11 +2729,49 @@
     .iv-controls-bar .iv-record-btn { width: 100%; min-width: 0; }
     .iv-controls-actions { justify-content: space-between; flex-wrap: wrap; }
   }
+
+  /* Initial session check loader (keeps landing page and app hidden until /auth/me resolves) */
+  #auth-boot-loader {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: var(--bg-main);
+    color: var(--text-primary);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    font-family: var(--font-sans);
+  }
+  body.auth-checking #auth-boot-loader { display: flex; }
+  body.auth-checking .app-shell { visibility: hidden; pointer-events: none; }
+  .auth-boot-spinner {
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(238, 241, 246, 0.16);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: authSpin 0.75s linear infinite;
+  }
+  .auth-boot-text {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auth-boot-spinner { animation: none; }
+  }
 </style>
 </head>
-<body>
+<body class="auth-checking">
 
-<div class="app-shell">
+<div id="auth-boot-loader" role="status" aria-live="polite">
+  <div class="auth-boot-spinner" aria-hidden="true"></div>
+  <div class="auth-boot-text">Signing you in...</div>
+</div>
+
+<div class="app-shell auth-checking">
   <!-- Left ChatGPT Sidebar -->
   <aside id="sidebar">
     <div class="sidebar-header">
@@ -2437,6 +2819,7 @@
         <div class="account-menu-email" id="account-menu-email">Account</div>
         <button type="button" class="account-menu-item" id="menu-account-settings" role="menuitem">Account settings</button>
         <button type="button" class="account-menu-item" id="menu-customization" role="menuitem">Customization</button>
+        <button type="button" class="account-menu-item" id="menu-privacy" role="menuitem">Privacy &amp; data</button>
         <div class="account-menu-divider"></div>
         <button type="button" class="account-menu-item danger" id="logout-btn" role="menuitem">Log out</button>
       </div>
@@ -2481,60 +2864,184 @@
       </div>
     </header>
 
-    <!-- View 1: Auth (Login / Sign up) -->
+    <!-- View 1: Light Editorial Landing Page + Connected Sign-In -->
     <section class="view-panel" id="view-auth">
-      <div class="auth-layout">
-        <div class="auth-hero">
-          <div class="auth-hero-brand">
-            <div class="brand-icon">HR</div>
-            <span>HireReady</span>
-          </div>
-          <h1 class="auth-hero-title">Practice interviews tailored to your resume and target role.</h1>
-          <p class="auth-hero-desc">Build problem-solving confidence with guided DSA, behavioral, and resume coaching—or run a live 3D voice mock interview with speaking feedback and proctoring.</p>
-          <ul class="auth-hero-points">
-            <li><span class="auth-hero-dot"></span><span>Guided coding challenges with a side-by-side workspace and instant review</span></li>
-            <li><span class="auth-hero-dot"></span><span>Realistic 3D voice mock interviews that walk sequentially through your projects</span></li>
-            <li><span class="auth-hero-dot"></span><span>Actionable scorecards tracking correctness, speaking pace, clarity, and saved recordings</span></li>
-          </ul>
+      <!-- 1. Header -->
+      <header class="ed-header">
+        <div class="ed-wrap ed-header-inner">
+          <div class="ed-brand">HireReady</div>
+          <nav class="ed-nav" aria-label="Landing navigation">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#signin">Sign in</a>
+          </nav>
+        </div>
+      </header>
+
+      <!-- 2. Hero (Copy left, Google + Email sign-in right) -->
+      <section class="ed-wrap ed-hero">
+        <div class="ed-hero-copy">
+          <h1>Rehearse the interview before it counts.</h1>
+          <p class="ed-hero-sub">Practise with questions built from your resume and the role you want.</p>
         </div>
 
-        <div class="auth-card">
-          <div class="auth-brand-badge">
-            <div class="brand-icon">HR</div>
-          </div>
-          <h2 id="auth-heading">HireReady</h2>
-          <p class="auth-card-subtitle" id="auth-subheading">Sign in to start practicing with your calibrated coach.</p>
-
-          <div class="auth-tabs">
-            <button type="button" class="auth-tab-btn active" id="tab-login">Log in</button>
-            <button type="button" class="auth-tab-btn" id="tab-register">Sign up</button>
+        <div id="signin" class="ed-signin-col">
+          <div id="auth-step-header" style="display:none; margin-bottom:2px;">
+            <h2 id="auth-heading" style="font-size:22px; line-height:1.25;">HireReady</h2>
+            <p class="ed-note" id="auth-subheading" style="margin-top:2px;">Start practising for free.</p>
           </div>
 
-          <div class="auth-field" id="auth-name-field" style="display:none;">
-            <label for="auth-name">Full name</label>
-            <div class="auth-input-wrapper">
-              <input id="auth-name" type="text" placeholder="Your name" autocomplete="name">
+          <!-- Step 1: Google OR Email -->
+          <div class="auth-step" id="auth-step-email">
+            <div class="auth-google-slot" id="auth-google-slot">
+              <button type="button" class="btn-auth-google" id="auth-google-btn">
+                <svg class="google-g-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span class="google-btn-spinner" id="auth-google-spinner" style="display:none;"></span>
+                <span id="auth-google-label">Continue with Google</span>
+              </button>
+            </div>
+
+            <div class="auth-field">
+              <label for="auth-email">Or use your email</label>
+              <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address">
+              <div class="auth-inline-error" id="auth-email-error" role="alert">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span id="auth-email-error-text">Email address is required</span>
+              </div>
+            </div>
+
+            <button type="button" class="btn-auth-submit" id="auth-continue-btn">Continue with email</button>
+          </div>
+
+          <!-- Step 2: Login Password or Signup Details -->
+          <div class="auth-step" id="auth-step-details" style="display:none;">
+            <div class="auth-email-pill">
+              <span id="auth-selected-email" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+              <button type="button" class="btn-link-inline" id="auth-change-email-btn">Change</button>
+            </div>
+
+            <div class="auth-field" id="auth-name-field" style="display:none;">
+              <label for="auth-name">Full name</label>
+              <div class="auth-input-wrapper">
+                <input id="auth-name" type="text" placeholder="Your name" autocomplete="name">
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="auth-password">Password</label>
+              <div class="auth-input-wrapper">
+                <input id="auth-password" class="has-pw-toggle" type="password" placeholder="At least 8 characters" autocomplete="current-password">
+                <button type="button" class="btn-toggle-pw" id="auth-toggle-pw" aria-label="Show password">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" class="btn-auth-submit" id="auth-submit">Log in</button>
+          </div>
+
+          <!-- Step 2b: Confirm existing password when linking Google Sign-In -->
+          <div class="auth-link-box" id="auth-google-link-box" style="display:none;">
+            <p class="auth-link-msg" id="auth-link-msg"></p>
+            <div class="auth-field">
+              <label for="auth-link-password">Account password</label>
+              <div class="auth-input-wrapper">
+                <input id="auth-link-password" type="password" placeholder="Enter your existing password" autocomplete="current-password">
+              </div>
+            </div>
+            <div class="auth-link-actions">
+              <button type="button" class="btn-auth-submit" id="auth-link-submit">Confirm &amp; link</button>
+              <button type="button" class="btn-auth-cancel" id="auth-link-cancel">Cancel</button>
             </div>
           </div>
 
-          <div class="auth-field">
-            <label for="auth-email">Email address</label>
-            <div class="auth-input-wrapper">
-              <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email">
-            </div>
-          </div>
-
-          <div class="auth-field">
-            <label for="auth-password">Password</label>
-            <div class="auth-input-wrapper">
-              <input id="auth-password" type="password" placeholder="At least 8 characters" autocomplete="current-password">
-            </div>
-          </div>
-
-          <button class="btn-auth-submit" id="auth-submit">Log in</button>
           <div class="error-text" id="auth-error"></div>
+          <p class="ed-note">Free to use, with a daily message limit.</p>
         </div>
-      </div>
+      </section>
+
+      <!-- 3. Dark Band (#171A22): 3D Interviewer Image -->
+      <figure class="ed-figure">
+        <img id="lp-interviewer-img" src="/static/interviewer-preview.png" alt="HireReady 3D interviewer sitting at a desk with a laptop">
+        <figcaption>Your interviewer. It asks, listens and follows the projects on your resume.</figcaption>
+      </figure>
+
+      <!-- 4. Features (Divided rows) -->
+      <section id="features" class="ed-wrap ed-features">
+        <h2 class="ed-sec-h2">Everything you need to prepare</h2>
+        <div class="ed-feat-row">
+          <h3>Mock interview</h3>
+          <p>Speak your answers to a 3D interviewer who asks about your own projects.</p>
+        </div>
+        <div class="ed-feat-row">
+          <h3>Coding practice</h3>
+          <p>Choose a topic and level, write your code, and get it reviewed.</p>
+        </div>
+        <div class="ed-feat-row">
+          <h3>Resume and HR questions</h3>
+          <p>Prepare for the questions your resume is likely to raise.</p>
+        </div>
+        <div class="ed-feat-row">
+          <h3>Scorecard</h3>
+          <p>See how correct, confident and clear your answers were.</p>
+        </div>
+        <div class="ed-feat-row">
+          <h3>Recordings</h3>
+          <p>Watch your interview again. You can delete it whenever you like.</p>
+        </div>
+      </section>
+
+      <!-- 5. How it works -->
+      <section id="how" class="ed-wrap ed-how">
+        <h2 class="ed-sec-h2" style="margin-bottom:40px !important;">How it works</h2>
+        <ol class="ed-how-list">
+          <li class="ed-how-item">
+            <div class="ed-how-num">1</div>
+            <h3>Add your resume</h3>
+            <p>Tell us the company and role you want.</p>
+          </li>
+          <li class="ed-how-item">
+            <div class="ed-how-num">2</div>
+            <h3>Practise</h3>
+            <p>Chat with your coach or sit a mock interview.</p>
+          </li>
+          <li class="ed-how-item">
+            <div class="ed-how-num">3</div>
+            <h3>Improve</h3>
+            <p>Read your feedback and work on the weak areas.</p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- 6. Light Grey Privacy Callout Band (#EEF1F6) -->
+      <section class="ed-band-grey">
+        <div class="ed-wrap ed-band-inner">
+          <div style="flex:1 1 420px; min-width:0;">
+            <h2 style="font-size:32px; line-height:1.25;">Your practice stays yours</h2>
+            <p style="margin:12px 0 0; color:#4A556B;">We ask before recording, and you can delete your recordings and resume.</p>
+          </div>
+          <a href="#signin" class="ed-cta-btn" id="lp-start-practising-cta">Start practising</a>
+        </div>
+      </section>
+
+      <!-- 7. Footer -->
+      <footer class="ed-wrap ed-footer">
+        <span>HireReady</span>
+        <button type="button" class="ed-footer-btn" id="auth-privacy-link">Privacy</button>
+        <a href="https://github.com/hingukrishn0512/AI_interview_prep_production" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </footer>
     </section>
 
     <!-- View 1.5: Home — Past Interviews & Improvement Analysis (unlocked after mock interviews) -->
@@ -2542,8 +3049,8 @@
       <div class="home-wrap">
         <div class="home-analysis-header">
           <div>
-            <h2 style="font-size:22px; font-weight:600;">Past Interviews &amp; Analysis</h2>
-            <p style="font-size:13px; color:var(--text-secondary); margin-top:3px;">Track your completed mock interviews, where you are lagging, and what to improve next.</p>
+            <h2 style="font-size:22px; font-weight:600;">Past Interviews &amp; Scores</h2>
+            <p style="font-size:13px; color:var(--text-secondary); margin-top:3px;">See your past scores and what to practice next.</p>
           </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn-action-small" id="home-refresh-btn">Refresh</button>
@@ -2555,11 +3062,11 @@
 
         <div class="home-insight-grid" id="home-insight-grid" style="display:none;">
           <div class="home-insight-card">
-            <h3>Where you are lagging</h3>
+            <h3>What needs work</h3>
             <ul class="home-insight-list" id="home-lagging-list"></ul>
           </div>
           <div class="home-insight-card">
-            <h3>What you need to improve</h3>
+            <h3>Tips to improve</h3>
             <ul class="home-improve-bullets" id="home-improve-list"></ul>
           </div>
         </div>
@@ -2580,7 +3087,7 @@
       <div class="setup-container">
         <div class="setup-head">
           <h2>Start a practice session</h2>
-          <p>Set your target role and resume so every question and mock interview fits you.</p>
+          <p>Add your target job and resume so questions fit you.</p>
         </div>
 
         <div class="setup-grid-2">
@@ -2613,11 +3120,11 @@
           <div class="mode-selector-grid">
             <button type="button" class="mode-card-btn active" id="mode-chat-btn">
               <strong>Coach Chat</strong>
-              <span>DSA, Behavioral &amp; Resume Q&amp;A</span>
+              <span>Coding, HR &amp; Resume help</span>
             </button>
             <button type="button" class="mode-card-btn" id="mode-interview-btn">
               <strong>3D Mock Interview</strong>
-              <span>Voice avatar + camera proctor</span>
+              <span>Voice interview + camera check</span>
             </button>
           </div>
         </div>
@@ -2626,9 +3133,9 @@
           <div class="auth-field">
             <label for="setup-interview-type">Interview Focus</label>
             <select id="setup-interview-type" class="iv-select">
-              <option value="mixed">Mixed (Technical + Behavioral)</option>
-              <option value="technical">Technical &amp; System Design</option>
-              <option value="behavioral">Behavioral (STAR)</option>
+              <option value="mixed">Mixed (Tech + HR)</option>
+              <option value="technical">Technical &amp; Design</option>
+              <option value="behavioral">HR / Teamwork</option>
             </select>
           </div>
           <div class="auth-field">
@@ -2705,15 +3212,15 @@
             <div>
               <h2>Mock Interview Setup</h2>
               <p class="iv-briefing-desc" style="margin-top:4px;">
-                Check your camera and mic, choose your focus and level, and start when ready.
+                Check your camera and mic, pick a level, and start when ready.
               </p>
             </div>
 
             <div class="iv-rules-box">
               <h4>Quick Rules</h4>
               <ul>
-                <li>Keep your camera on with your face centered.</li>
-                <li>Stay on this tab — leaving over 3s lowers Integrity.</li>
+                <li>Keep your face centered in the camera.</li>
+                <li>Stay on this tab — leaving over 3s lowers Focus.</li>
                 <li>Speak clearly or tap Interrupt anytime to reply.</li>
               </ul>
             </div>
@@ -2722,9 +3229,9 @@
               <div class="auth-field">
                 <label for="iv-brief-type">Interview Focus</label>
                 <select id="iv-brief-type" class="iv-select">
-                  <option value="mixed">Mixed (Tech + Behavioral)</option>
-                  <option value="technical">Technical &amp; System Design</option>
-                  <option value="behavioral">Behavioral (STAR)</option>
+                  <option value="mixed">Mixed (Tech + HR)</option>
+                  <option value="technical">Technical &amp; Design</option>
+                  <option value="behavioral">HR / Teamwork</option>
                 </select>
               </div>
               <div class="auth-field">
@@ -2740,18 +3247,23 @@
             <div class="iv-record-toggle-box" style="padding:10px 12px;">
               <div>
                 <div style="font-size:13px; font-weight:600; color:var(--text-primary);">Record Interview Video</div>
-                <div style="font-size:11.5px; color:var(--text-muted); margin-top:1px;">Save webcam &amp; voice to account Records.</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:1px;">Save camera &amp; voice to Records.</div>
               </div>
               <button type="button" class="iv-record-toggle-btn" id="iv-brief-record-btn">Record: OFF</button>
             </div>
 
             <label class="iv-checkbox-row">
               <input type="checkbox" id="iv-brief-auto-interrupt">
-              <span>Auto-interrupt by voice (best with headphones)</span>
+              <span>Interrupt by voice (best with headphones)</span>
+            </label>
+
+            <label class="iv-checkbox-row" style="align-items:flex-start;">
+              <input type="checkbox" id="iv-consent-checkbox" style="margin-top:2px;">
+              <span>I agree to let HireReady use my camera and voice for practice (video saves only if Record is ON). <button type="button" id="iv-privacy-link" style="background:none; border:none; color:var(--accent); cursor:pointer; font-size:12px; padding:0; text-decoration:underline;">Privacy details</button></span>
             </label>
 
             <div class="iv-brief-actions">
-              <button type="button" class="btn-auth-submit" id="iv-begin-btn" style="flex:1;">Start Interview</button>
+              <button type="button" class="btn-auth-submit" id="iv-begin-btn" style="flex:1;" disabled>Start Interview</button>
               <button type="button" class="btn-action-small" id="iv-brief-cancel-btn">Back</button>
             </div>
           </div>
@@ -2785,8 +3297,8 @@
           <span class="iv-pill timer" id="iv-timer-pill">00:00</span>
           <span class="iv-pill" id="iv-difficulty-pill">MEDIUM</span>
           <span class="iv-pill rec" id="iv-rec-pill">● REC</span>
-          <span class="iv-pill" id="iv-integrity-pill">Integrity: 100%</span>
-          <span class="iv-proctor-status" id="iv-proctor-status">Initializing proctor...</span>
+          <span class="iv-pill" id="iv-integrity-pill">Focus: 100%</span>
+          <span class="iv-proctor-status" id="iv-proctor-status">Checking camera...</span>
         </div>
         <div class="iv-header-actions">
           <button type="button" class="btn-action-small" id="iv-transcript-toggle-btn">Transcript (0)</button>
@@ -2811,7 +3323,7 @@
           <div class="iv-video-wrap">
             <video id="iv-self-video" autoplay muted playsinline></video>
             <div class="iv-proctor-warning" id="iv-proctor-warning"></div>
-            <div class="iv-cam-tag" id="iv-cam-tag">Initializing camera...</div>
+            <div class="iv-cam-tag" id="iv-cam-tag">Checking camera...</div>
           </div>
           <div class="iv-mic-meter" title="Microphone level">
             <div id="iv-mic-fill"></div>
@@ -2863,7 +3375,7 @@
         <div class="records-header">
           <div>
             <h2 style="font-size:20px; font-weight:700;">Interview Records</h2>
-            <p style="font-size:13px; color:var(--text-secondary); margin-top:3px;">Saved video recordings of your mock interviews to review expressions, confidence, and speaking delivery.</p>
+            <p style="font-size:13px; color:var(--text-secondary); margin-top:3px;">Watch your saved interview videos to check your body language and voice.</p>
           </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn-action-small" id="records-refresh-btn">Refresh</button>
@@ -2884,6 +3396,23 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- Privacy Policy Modal -->
+<div class="modal-backdrop" id="privacy-modal-backdrop" aria-hidden="true">
+  <div class="modal-card" style="max-width:520px; max-height:85vh; overflow-y:auto;" role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 id="privacy-modal-title">Privacy &amp; Your Data</h3>
+      <button type="button" class="btn-action-small" id="privacy-modal-close">Close</button>
+    </div>
+    <div style="font-size:13.5px; color:var(--text-secondary); line-height:1.6; display:flex; flex-direction:column; gap:10px;">
+      <p><strong style="color:var(--text-primary);">What we save:</strong> Your email, target company and role, resume text, chat messages, interview scores, and (only when Record is ON) your saved video.</p>
+      <p><strong style="color:var(--text-primary);">Camera &amp; mic:</strong> Face checks run inside your browser. Video frames are never saved unless you switch Record ON.</p>
+      <p><strong style="color:var(--text-primary);">AI services:</strong> Your prompts, voice audio, and resume text go safely to Groq (for coaching and voice) and Tavily (for company research).</p>
+      <p><strong style="color:var(--text-primary);">Login safety:</strong> Your session stays in secure login cookies instead of browser storage.</p>
+      <p><strong style="color:var(--text-primary);">Your control:</strong> You can delete any resume, chat, saved recording, or your whole account anytime from Account settings or Delete.</p>
+    </div>
+  </div>
 </div>
 
 <!-- Rename Chat Modal -->
@@ -2908,11 +3437,6 @@
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <h3 id="account-modal-title">Account Settings</h3>
       <button type="button" class="btn-action-small" id="account-modal-close">Close</button>
-    </div>
-
-    <div class="auth-tabs">
-      <button type="button" class="auth-tab-btn active" id="acct-tab-profile">Account settings</button>
-      <button type="button" class="auth-tab-btn" id="acct-tab-custom">Customization</button>
     </div>
 
     <!-- Tab 1: Account settings & Avatar -->
@@ -2955,6 +3479,14 @@
           <button type="button" class="avatar-preset-btn" data-preset="color:#A78BFA" style="background:#A78BFA;" title="Violet">✦</button>
           <button type="button" class="avatar-preset-btn" data-preset="color:#38BDF8" style="background:#38BDF8;" title="Sky">❖</button>
         </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:13px; font-weight:600; color:var(--danger);">Danger zone</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Permanently removes your chats, resumes, scores, and videos.</div>
+        </div>
+        <button type="button" class="btn-action-small danger-outline" id="acct-delete-btn">Delete account</button>
       </div>
     </div>
 
@@ -3005,15 +3537,9 @@
   const IS_RENDER = window.location.hostname.endsWith(".onrender.com");
   const API_BASE = (IS_LOCAL || IS_RENDER || !RENDER_API_URL) ? "" : RENDER_API_URL.replace(/\/+$/, "");
   const MAX_RESUME_BYTES = 5 * 1024 * 1024;
-  const TOKEN_KEY = "coach_token";
-  const SESSION_TOKEN_KEY = "coach_neon_session_token";
   const ACTIVE_THREAD_KEY = "coach_active_thread";
   const ACTIVE_TITLE_KEY = "coach_active_title";
 
-  let neonAuthBase = (window.__NEON_AUTH_URL__ || "").replace(/\/+$/, "");
-  let token = null;
-  let sessionToken = null;
-  let refreshPromise = null;
   let userEmail = null;
   let userDisplayName = null;
   let threadId = null;
@@ -3040,13 +3566,17 @@
   const accountMenuEmail = document.getElementById("account-menu-email");
   const menuAccountSettings = document.getElementById("menu-account-settings");
   const menuCustomization = document.getElementById("menu-customization");
+  const menuPrivacy = document.getElementById("menu-privacy");
   const logoutBtn = document.getElementById("logout-btn");
+  const authPrivacyLink = document.getElementById("auth-privacy-link");
+  const ivPrivacyLink = document.getElementById("iv-privacy-link");
+  const privacyModalBackdrop = document.getElementById("privacy-modal-backdrop");
+  const privacyModalClose = document.getElementById("privacy-modal-close");
+  const acctDeleteBtn = document.getElementById("acct-delete-btn");
 
   const accountModalBackdrop = document.getElementById("account-modal-backdrop");
   const accountModalTitle = document.getElementById("account-modal-title");
   const accountModalClose = document.getElementById("account-modal-close");
-  const acctTabProfile = document.getElementById("acct-tab-profile");
-  const acctTabCustom = document.getElementById("acct-tab-custom");
   const acctPanelProfile = document.getElementById("acct-panel-profile");
   const acctPanelCustom = document.getElementById("acct-panel-custom");
   const acctAvatarPreview = document.getElementById("acct-avatar-preview");
@@ -3107,13 +3637,27 @@
 
   const authHeading = document.getElementById("auth-heading");
   const authSubheading = document.getElementById("auth-subheading");
-  const tabLogin = document.getElementById("tab-login");
-  const tabRegister = document.getElementById("tab-register");
+  const authStepEmail = document.getElementById("auth-step-email");
+  const authStepDetails = document.getElementById("auth-step-details");
+  const authSelectedEmail = document.getElementById("auth-selected-email");
+  const authChangeEmailBtn = document.getElementById("auth-change-email-btn");
+  const authContinueBtn = document.getElementById("auth-continue-btn");
+  const authEmailError = document.getElementById("auth-email-error");
+  const authEmailErrorText = document.getElementById("auth-email-error-text");
+  const authTogglePw = document.getElementById("auth-toggle-pw");
   const authNameField = document.getElementById("auth-name-field");
   const authName = document.getElementById("auth-name");
   const authEmail = document.getElementById("auth-email");
   const authPassword = document.getElementById("auth-password");
   const authSubmit = document.getElementById("auth-submit");
+  const authGoogleBtn = document.getElementById("auth-google-btn");
+  const authGoogleSpinner = document.getElementById("auth-google-spinner");
+  const authGoogleLabel = document.getElementById("auth-google-label");
+  const authGoogleLinkBox = document.getElementById("auth-google-link-box");
+  const authLinkMsg = document.getElementById("auth-link-msg");
+  const authLinkPassword = document.getElementById("auth-link-password");
+  const authLinkSubmit = document.getElementById("auth-link-submit");
+  const authLinkCancel = document.getElementById("auth-link-cancel");
   const authError = document.getElementById("auth-error");
 
   const companyInput = document.getElementById("company");
@@ -3232,6 +3776,39 @@
     openAccountModal("custom");
   });
 
+  function openPrivacyModal() {
+    privacyModalBackdrop?.classList.add("open");
+    privacyModalBackdrop?.setAttribute("aria-hidden", "false");
+  }
+  function closePrivacyModal() {
+    privacyModalBackdrop?.classList.remove("open");
+    privacyModalBackdrop?.setAttribute("aria-hidden", "true");
+  }
+  menuPrivacy?.addEventListener("click", () => { toggleAccountPopover(false); openPrivacyModal(); });
+  authPrivacyLink?.addEventListener("click", openPrivacyModal);
+  ivPrivacyLink?.addEventListener("click", openPrivacyModal);
+  privacyModalClose?.addEventListener("click", closePrivacyModal);
+  privacyModalBackdrop?.addEventListener("click", (e) => {
+    if (e.target === privacyModalBackdrop) closePrivacyModal();
+  });
+
+  acctDeleteBtn?.addEventListener("click", async () => {
+    const typed = prompt("This permanently deletes your account, chats, resumes, scores, and saved videos. Type DELETE to confirm:");
+    if (typed !== "DELETE") return;
+    try {
+      const res = await authFetch(`${API_BASE}/auth/account`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res, "Could not delete account."));
+      if (userEmail) {
+        localStorage.removeItem(`coach_prefs_${userEmail}`);
+        localStorage.removeItem(`coach_avatar_${userEmail}`);
+        localStorage.removeItem(`coach_name_${userEmail}`);
+      }
+      forceLogin("Your account and data have been permanently deleted.");
+    } catch (err) {
+      if (!(err instanceof AuthError)) alert(err.message);
+    }
+  });
+
   logoutBtn.addEventListener("click", () => {
     toggleAccountPopover(false);
     logout();
@@ -3247,13 +3824,19 @@
     openRenameModal(threadId, topTitle.textContent);
   });
 
-  // Auth toggle
-  tabLogin.addEventListener("click", () => setAuthMode("login"));
-  tabRegister.addEventListener("click", () => setAuthMode("register"));
+  // Unified Auth Events
+  authContinueBtn?.addEventListener("click", submitEmailCheck);
+  authChangeEmailBtn?.addEventListener("click", () => resetAuthToEmail(true));
+  authEmail.addEventListener("input", () => clearInlineEmailError());
+  authEmail.addEventListener("keydown", (e) => { if (e.key === "Enter") submitEmailCheck(); });
   authSubmit.addEventListener("click", submitAuth);
   authName.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
-  authEmail.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
   authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
+  authTogglePw?.addEventListener("click", () => {
+    const isHidden = authPassword.type === "password";
+    authPassword.type = isHidden ? "text" : "password";
+    authTogglePw.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+  });
 
   // Setup form
   resumeInput.addEventListener("change", () => {
@@ -3294,8 +3877,6 @@
 
   function switchAccountTab(tab) {
     const isProfile = tab === "profile";
-    acctTabProfile.classList.toggle("active", isProfile);
-    acctTabCustom.classList.toggle("active", !isProfile);
     acctPanelProfile.style.display = isProfile ? "flex" : "none";
     acctPanelCustom.style.display = isProfile ? "none" : "flex";
     accountModalTitle.textContent = isProfile ? "Account Settings" : "Customization";
@@ -3339,8 +3920,6 @@
     accountModalBackdrop.setAttribute("aria-hidden", "true");
   }
 
-  acctTabProfile.addEventListener("click", () => switchAccountTab("profile"));
-  acctTabCustom.addEventListener("click", () => switchAccountTab("custom"));
   accountModalClose.addEventListener("click", closeAccountModal);
   accountModalBackdrop.addEventListener("click", (e) => {
     if (e.target === accountModalBackdrop) closeAccountModal();
@@ -3446,6 +4025,12 @@
 
   function showView(view) {
     currentViewName = view;
+    const isAuthView = view === "auth";
+    document.body.classList.remove("auth-checking");
+    document.body.classList.toggle("auth-mode", isAuthView);
+    const shell = document.querySelector(".app-shell");
+    shell?.classList.remove("auth-checking");
+    shell?.classList.toggle("auth-mode", isAuthView);
     if (view !== "interview") {
       window.cleanupMockInterview?.();
     }
@@ -3498,80 +4083,147 @@
     topSessionWrap.title = canRenameTitle ? "Click to rename chat" : "";
   }
 
+  function getCookie(name) {
+    const parts = (document.cookie || "").split(";").map((s) => s.trim());
+    for (const part of parts) {
+      if (part.startsWith(name + "=")) return decodeURIComponent(part.slice(name.length + 1));
+    }
+    return "";
+  }
+
+  function fetchCredsMode() {
+    return API_BASE ? "include" : "same-origin";
+  }
+
+  let googleConfigured = false;
+
+  const GOOGLE_ERROR_MESSAGES = {
+    cancelled: "Google sign-in was cancelled.",
+    not_configured: "Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+    invalid_state: "Your Google sign-in session expired. Please try again.",
+    verify_failed: "Could not verify your Google account. Please try again.",
+    db_migration: "Database migration is pending before Google Sign-In can be used.",
+  };
+
   async function ensureAuthConfig() {
-    if (neonAuthBase) return neonAuthBase;
-    const res = await fetch(`${API_BASE}/auth/config`);
+    const res = await fetch(`${API_BASE}/auth/config`, { credentials: fetchCredsMode() });
     if (!res.ok) throw new Error("Couldn't load authentication configuration.");
     const cfg = await res.json();
-    neonAuthBase = (cfg.neon_auth_url || "").replace(/\/+$/, "");
-    if (!neonAuthBase) throw new Error("NEON_AUTH_URL is not configured on the server.");
-    return neonAuthBase;
+    googleConfigured = Boolean(cfg && cfg.google_configured);
+    return cfg;
   }
 
-  function parseJwtExp(jwtToken) {
+  function setGoogleBtnLoading(isLoading) {
+    if (!authGoogleBtn) return;
+    authGoogleBtn.disabled = isLoading;
+    const gIcon = authGoogleBtn.querySelector(".google-g-icon");
+    if (gIcon) gIcon.style.display = isLoading ? "none" : "block";
+    if (authGoogleSpinner) authGoogleSpinner.style.display = isLoading ? "inline-block" : "none";
+    if (authGoogleLabel) authGoogleLabel.textContent = isLoading ? "Connecting..." : "Continue with Google";
+  }
+
+  function openGoogleLinkBox(email) {
+    if (authStepEmail) authStepEmail.style.display = "none";
+    if (authStepDetails) authStepDetails.style.display = "none";
+    const hdr = document.getElementById("auth-step-header");
+    if (hdr) hdr.style.display = "block";
+    authHeading.textContent = "Link Google Sign-In";
+    authSubheading.textContent = "Confirm your password once.";
+    if (authLinkMsg) {
+      authLinkMsg.textContent = `An account for ${email || "this email"} already uses a password. Enter it to link Google Sign-In.`;
+    }
+    if (authGoogleLinkBox) authGoogleLinkBox.style.display = "flex";
+    authLinkPassword?.focus();
+  }
+
+  function closeGoogleLinkPrompt() {
+    if (authGoogleLinkBox) authGoogleLinkBox.style.display = "none";
+    if (authLinkPassword) authLinkPassword.value = "";
+  }
+
+  async function submitGoogleLink() {
+    const pwd = authLinkPassword?.value || "";
+    if (!pwd) {
+      showError(authError, "Please enter your account password to link Google.");
+      return;
+    }
+    authError.style.display = "none";
+    if (authLinkSubmit) {
+      authLinkSubmit.disabled = true;
+      authLinkSubmit.textContent = "Verifying...";
+    }
     try {
-      const parts = String(jwtToken).split(".");
-      if (parts.length !== 3) return 0;
-      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-      const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-      const payload = JSON.parse(atob(b64 + pad));
-      return Number(payload.exp || 0);
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  async function fetchJwtFromSessionToken() {
-    if (!sessionToken) return null;
-    const base = await ensureAuthConfig();
-    const res = await fetch(`${base}/token`, {
-      method: "GET",
-      credentials: "include",
-      headers: { Authorization: `Bearer ${sessionToken}` },
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!data?.token) return null;
-    token = data.token;
-    localStorage.setItem(TOKEN_KEY, token);
-    return token;
-  }
-
-  async function ensureFreshJwt(forceRefresh = false) {
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (!forceRefresh && token && parseJwtExp(token) > nowSec + 60) {
-      return token;
-    }
-    if (!sessionToken) return null;
-    if (!refreshPromise) {
-      refreshPromise = fetchJwtFromSessionToken().finally(() => {
-        refreshPromise = null;
+      if (!getCookie("hr_csrf")) {
+        await ensureAuthConfig();
+      }
+      const res = await fetch(`${API_BASE}/auth/google/link`, {
+        method: "POST",
+        credentials: fetchCredsMode(),
+        headers: buildRequestHeaders("POST", { "Content-Type": "application/json" }),
+        body: JSON.stringify({ password: pwd }),
       });
+      if (!res.ok) throw new Error(await readError(res, "Incorrect password."));
+      const data = await res.json();
+      const me = data?.user || {};
+      userEmail = (me.email || "").toLowerCase();
+      const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
+      userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
+      closeGoogleLinkPrompt();
+      await enterApp(true);
+    } catch (err) {
+      if (!(err instanceof AuthError)) showError(authError, err.message);
+    } finally {
+      if (authLinkSubmit) {
+        authLinkSubmit.disabled = false;
+        authLinkSubmit.textContent = "Confirm & link";
+      }
     }
-    return refreshPromise;
   }
 
-  function authHeaders(extra) {
-    return Object.assign({ Authorization: `Bearer ${token}` }, extra || {});
+  authGoogleBtn?.addEventListener("click", async () => {
+    authError.style.display = "none";
+    setGoogleBtnLoading(true);
+    try {
+      const cfg = await ensureAuthConfig();
+      if (!cfg?.google_configured) {
+        setGoogleBtnLoading(false);
+        showError(authError, GOOGLE_ERROR_MESSAGES.not_configured);
+        return;
+      }
+      window.location.assign(`${API_BASE}/auth/google/start`);
+    } catch (_) {
+      setGoogleBtnLoading(false);
+      showError(authError, "Could not start Google Sign-In. Please try again.");
+    }
+  });
+  authLinkSubmit?.addEventListener("click", submitGoogleLink);
+  authLinkCancel?.addEventListener("click", () => {
+    resetAuthToEmail(true);
+  });
+  authLinkPassword?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitGoogleLink();
+  });
+
+  function buildRequestHeaders(method, extra) {
+    const headers = Object.assign({}, extra || {});
+    const upper = (method || "GET").toUpperCase();
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(upper)) {
+      const csrf = getCookie("hr_csrf");
+      if (csrf) headers["X-CSRF-Token"] = csrf;
+    }
+    return headers;
   }
 
   async function authFetch(url, opts = {}) {
-    const activeJwt = await ensureFreshJwt(false);
-    if (!activeJwt) {
+    const method = (opts.method || "GET").toUpperCase();
+    const res = await fetch(url, {
+      ...opts,
+      credentials: fetchCredsMode(),
+      headers: buildRequestHeaders(method, opts.headers),
+    });
+    if (res.status === 401) {
       forceLogin("Your session expired. Please log in again.");
       throw new AuthError("unauthorized");
-    }
-
-    let res = await fetch(url, { ...opts, headers: authHeaders(opts.headers) });
-    if (res.status === 401) {
-      const refreshed = await ensureFreshJwt(true);
-      if (refreshed) {
-        res = await fetch(url, { ...opts, headers: authHeaders(opts.headers) });
-      }
-      if (res.status === 401) {
-        forceLogin("Your session expired. Please log in again.");
-        throw new AuthError("unauthorized");
-      }
     }
     return res;
   }
@@ -3587,17 +4239,98 @@
     return fallback;
   }
 
+  function showInlineEmailError(msg) {
+    authEmail?.classList.add("input-error");
+    if (authEmailErrorText) authEmailErrorText.textContent = msg;
+    authEmailError?.classList.add("visible");
+  }
+
+  function clearInlineEmailError() {
+    authEmail?.classList.remove("input-error");
+    authEmailError?.classList.remove("visible");
+  }
+
+  function resetAuthToEmail(focusEmail = false) {
+    authMode = "login";
+    closeGoogleLinkPrompt();
+    clearInlineEmailError();
+    if (authStepEmail) authStepEmail.style.display = "flex";
+    if (authStepDetails) authStepDetails.style.display = "none";
+    if (authNameField) authNameField.style.display = "none";
+    authPassword.value = "";
+    authPassword.type = "password";
+    authTogglePw?.setAttribute("aria-label", "Show password");
+    authHeading.textContent = "HireReady";
+    authSubheading.textContent = "Start practising for free.";
+    const hdr = document.getElementById("auth-step-header");
+    if (hdr) hdr.style.display = "none";
+    authError.style.display = "none";
+    if (focusEmail) authEmail?.focus();
+  }
+
   function setAuthMode(mode) {
     authMode = mode;
     const isReg = authMode === "register";
-    tabLogin.classList.toggle("active", !isReg);
-    tabRegister.classList.toggle("active", isReg);
+    if (authStepEmail) authStepEmail.style.display = "none";
+    if (authStepDetails) authStepDetails.style.display = "flex";
+    const hdr = document.getElementById("auth-step-header");
+    if (hdr) hdr.style.display = "block";
+    if (authSelectedEmail) authSelectedEmail.textContent = authEmail.value.trim().toLowerCase();
     authNameField.style.display = isReg ? "flex" : "none";
     authPassword.setAttribute("autocomplete", isReg ? "new-password" : "current-password");
     authSubmit.textContent = isReg ? "Create account" : "Log in";
-    authHeading.textContent = isReg ? "Create your account" : "HireReady";
-    authSubheading.textContent = isReg ? "Sign up to start practicing and access your saved sessions." : "Sign in to start practicing with your calibrated coach.";
+    authHeading.textContent = isReg ? "Create your account" : "Welcome back";
+    authSubheading.textContent = isReg ? "Add your details to start practising." : "Enter your password to sign in.";
+    closeGoogleLinkPrompt();
     authError.style.display = "none";
+    if (isReg) authName?.focus();
+    else authPassword?.focus();
+  }
+
+  async function submitEmailCheck() {
+    const email = authEmail.value.trim();
+    clearInlineEmailError();
+    authError.style.display = "none";
+    if (!email) {
+      showInlineEmailError("Email address is required");
+      authEmail?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showInlineEmailError("Enter a valid email address.");
+      authEmail?.focus();
+      return;
+    }
+
+    if (authContinueBtn) {
+      authContinueBtn.disabled = true;
+      authContinueBtn.textContent = "Checking...";
+    }
+    try {
+      if (!getCookie("hr_csrf")) {
+        await ensureAuthConfig();
+      }
+      const res = await fetch(`${API_BASE}/auth/check-email`, {
+        method: "POST",
+        credentials: fetchCredsMode(),
+        headers: buildRequestHeaders("POST", { "Content-Type": "application/json" }),
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Could not verify email."));
+      const data = await res.json();
+      if (data?.exists && !data?.has_password) {
+        showInlineEmailError("This email uses Google Sign-In. Click Continue with Google above.");
+        return;
+      }
+      setAuthMode(data?.exists ? "login" : "register");
+    } catch (err) {
+      if (!(err instanceof AuthError)) showError(authError, err.message);
+    } finally {
+      if (authContinueBtn) {
+        authContinueBtn.disabled = false;
+        authContinueBtn.textContent = "Continue with email";
+      }
+    }
   }
 
   async function submitAuth() {
@@ -3618,39 +4351,22 @@
     authError.style.display = "none";
 
     try {
-      const base = await ensureAuthConfig();
-      let res;
-      if (authMode === "register") {
-        res = await fetch(`${base}/sign-up/email`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, password }),
-        });
-      } else {
-        res = await fetch(`${base}/sign-in/email`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        });
+      if (!getCookie("hr_csrf")) {
+        await ensureAuthConfig();
       }
+      const endpoint = authMode === "register" ? `${API_BASE}/auth/signup` : `${API_BASE}/auth/login`;
+      const payload = authMode === "register" ? { name, email, password } : { email, password };
+      const res = await fetch(endpoint, {
+        method: "POST",
+        credentials: fetchCredsMode(),
+        headers: buildRequestHeaders("POST", { "Content-Type": "application/json" }),
+        body: JSON.stringify(payload),
+      });
 
       if (!res.ok) throw new Error(await readError(res, "Couldn't sign you in."));
 
       const data = await res.json();
-      if (!data?.token) throw new Error("Missing session token from Neon Auth.");
-      sessionToken = data.token;
-      localStorage.setItem(SESSION_TOKEN_KEY, sessionToken);
-
-      const jwt = await fetchJwtFromSessionToken();
-      if (!jwt) throw new Error("Couldn't obtain API access token.");
-
-      // Sync user record in backend DB and verify JWT end-to-end
-      const meRes = await authFetch(`${API_BASE}/auth/me`);
-      if (!meRes.ok) throw new Error(await readError(meRes, "Couldn't verify session."));
-      const me = await meRes.json();
-
+      const me = data?.user || {};
       userEmail = (me.email || email).toLowerCase();
       const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
       userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
@@ -3716,18 +4432,18 @@
         homeStatsGrid.innerHTML = `
           <div class="iv-stat-box"><div class="label">Scored Mocks</div><div class="val">${scored.length}</div></div>
           <div class="iv-stat-box"><div class="label">Avg Overall</div><div class="val mid">${avgs.overall ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Correctness</div><div class="val">${avgs.correctness ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Answers</div><div class="val">${avgs.correctness ?? "-"}%</div></div>
           <div class="iv-stat-box"><div class="label">Confidence</div><div class="val">${avgs.confidence ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Communication</div><div class="val">${avgs.communication ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Integrity</div><div class="val">${avgs.integrity ?? 100}%</div></div>
+          <div class="iv-stat-box"><div class="label">Speaking</div><div class="val">${avgs.communication ?? "-"}%</div></div>
+          <div class="iv-stat-box"><div class="label">Focus</div><div class="val">${avgs.integrity ?? 100}%</div></div>
         `;
 
         // Identify lagging dimensions from real average scores and attach targeted practice focus
         const dimPairs = [
-          ["Technical / Answer Correctness", avgs.correctness, "Give clearer architecture details, edge cases, and concrete impact metrics.", "technical"],
-          ["Speaking Confidence", avgs.confidence, "Maintain a steady pace (110–165 WPM) and reduce hesitation pauses.", "behavioral"],
-          ["Communication Clarity", avgs.communication, "Trim filler words ('um', 'like', 'basically') and structure answers cleanly.", "mixed"],
-          ["Focus & Integrity", avgs.integrity, "Stay centered in good lighting and avoid switching tabs during practice.", "mixed"],
+          ["Answers & Depth", avgs.correctness, "Share clear design choices, edge cases, and real results.", "technical"],
+          ["Speaking Confidence", avgs.confidence, "Speak at a steady pace and cut down long pauses.", "behavioral"],
+          ["Clear Speaking", avgs.communication, "Use fewer filler words like 'um' and keep points short.", "mixed"],
+          ["Camera & Tab Focus", avgs.integrity, "Keep your face in view and stay on this tab during practice.", "mixed"],
         ].filter((d) => d[1] !== null && d[1] !== undefined);
         dimPairs.sort((a, b) => a[1] - b[1]);
 
@@ -3784,7 +4500,7 @@
         const uniqueImprove = [...new Set(improveItems.map((s) => s.trim()).filter(Boolean))].slice(0, 4);
         homeImproveList.innerHTML = uniqueImprove.length
           ? uniqueImprove.map((item) => `<li>${escapeHtml(item)}</li>`).join("")
-          : `<li>${escapeHtml(dimPairs[0]?.[2] || "Review your per-question scorecards below for targeted coaching notes.")}</li>`;
+          : `<li>${escapeHtml(dimPairs[0]?.[2] || "Open any past interview below to see question tips.")}</li>`;
         homeInsightGrid.style.display = "grid";
       }
 
@@ -3793,13 +4509,13 @@
         let subMeta = "";
         if (isScored) {
           const dims = [
-            ["Correctness", it.correctness_score],
+            ["Answers", it.correctness_score],
             ["Confidence", it.confidence_score],
-            ["Communication", it.communication_score],
-            ["Integrity", it.integrity_score],
+            ["Speaking", it.communication_score],
+            ["Focus", it.integrity_score],
           ].filter((pair) => pair[1] !== null && pair[1] !== undefined);
           dims.sort((a, b) => a[1] - b[1]);
-          subMeta = dims.length ? ` • Lagging: ${dims[0][0]} (${dims[0][1]}%)` : "";
+          subMeta = dims.length ? ` • Needs work: ${dims[0][0]} (${dims[0][1]}%)` : "";
         } else {
           subMeta = " • Ended early (no answers)";
         }
@@ -3873,14 +4589,14 @@
     el.innerHTML = "";
     el.style.background = "";
     el.style.color = "";
-    if (value && value.startsWith("img:")) {
+    if (value && /^img:data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value)) {
       const img = document.createElement("img");
       img.src = value.slice(4);
       img.alt = "Avatar";
       el.appendChild(img);
       return;
     }
-    if (value && value.startsWith("color:")) {
+    if (value && /^color:#[0-9a-fA-F]{6}$/.test(value)) {
       const color = value.slice(6);
       el.style.background = color;
       el.style.color = "#0E1420";
@@ -3914,13 +4630,21 @@
     renderAvatarUI();
   }
 
-  async function enterApp(fromAuthSubmit = false) {
+  async function enterApp(landingMode = null) {
     renderAvatarUI();
     applyUserPrefsToSetup();
     await loadSidebarSessions();
+
+    if (landingMode === "home") {
+      clearChatUI();
+      if (btnSidebarHome) btnSidebarHome.style.display = "flex";
+      showView("home");
+      return;
+    }
+
     refreshPastInterviewsView(false);
 
-    if (fromAuthSubmit) {
+    if (landingMode === true || landingMode === "setup") {
       clearChatUI();
       showView("setup");
       return;
@@ -3938,35 +4662,33 @@
   }
 
   function forceLogin(msg) {
-    token = null;
-    sessionToken = null;
     userEmail = null;
     userDisplayName = null;
     accountMenuPopover?.classList.remove("open");
     accountMenuTrigger?.setAttribute("aria-expanded", "false");
     topDeleteDropdown?.classList.remove("open");
     closeAccountModal();
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(SESSION_TOKEN_KEY);
+    closePrivacyModal();
+    closeGoogleLinkPrompt();
+    localStorage.removeItem("coach_token");
+    localStorage.removeItem("coach_neon_session_token");
     localStorage.removeItem(ACTIVE_THREAD_KEY);
     localStorage.removeItem(ACTIVE_TITLE_KEY);
     clearChatUI();
+    resetAuthToEmail();
     showView("auth");
     if (msg) showError(authError, msg);
   }
 
   async function logout() {
-    const activeSession = sessionToken;
     forceLogin();
-    if (neonAuthBase && activeSession) {
-      try {
-        await fetch(`${neonAuthBase}/sign-out`, {
-          method: "POST",
-          credentials: "include",
-          headers: { Authorization: `Bearer ${activeSession}` },
-        });
-      } catch (_) {}
-    }
+    try {
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        credentials: fetchCredsMode(),
+        headers: buildRequestHeaders("POST"),
+      });
+    } catch (_) {}
   }
 
   // Load and render ChatGPT Sidebar Recents
@@ -4078,6 +4800,11 @@
         renderChatEmptyState(title);
       } else {
         msgs.forEach((m) => addMessage(m.role === "user" ? "user" : "ai", m.content, { agent: m.agent }));
+        const lastMsg = msgs[msgs.length - 1];
+        if (lastMsg && lastMsg.role !== "user") {
+          const restoredChips = inferDsaChipsFromMessage(lastMsg.content);
+          if (restoredChips.length > 0) renderChips(restoredChips, true);
+        }
       }
 
       if (!status.can_continue) {
@@ -4338,19 +5065,49 @@
     await deleteSessionById(threadId, topTitle.textContent || "this chat");
   }
 
-  // Autofill Query Chips
-  function renderChips() {
+  const DSA_ALL_TOPICS = [
+    "Arrays", "Strings", "Hashing", "Two Pointers", "Sliding Window",
+    "Stack", "Queue", "Binary Search", "Linked List", "Trees", "BST",
+    "Heap", "Trie", "Recursion", "Backtracking", "Graphs", "Greedy",
+    "Dynamic Programming", "Intervals", "Bit Manipulation", "Math", "Union Find",
+  ];
+
+  // Autofill & Dynamic Step Query Chips
+  function renderChips(customList = null, isStepChip = false) {
     chipsContainer.innerHTML = "";
-    SUGGESTIONS.forEach((text) => {
+    const items = Array.isArray(customList) && customList.length > 0 ? customList : SUGGESTIONS;
+    items.forEach((text) => {
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.className = "prompt-chip";
+      chip.className = "prompt-chip" + (isStepChip ? " dsa-step-chip" : "");
       chip.textContent = text;
       chip.addEventListener("click", () => {
         autofillAndSendQuery(text);
       });
       chipsContainer.appendChild(chip);
     });
+  }
+
+  function inferDsaChipsFromMessage(text) {
+    const t = String(text || "").trim();
+    if (!t) return [];
+    if (/Which topic would you like to practice\?/i.test(t)) return DSA_ALL_TOPICS;
+    if (/LeetCode problem or a new one made by me\?/i.test(t)) return ["LeetCode problem", "New question (AI)"];
+    if (/^Easy, medium or hard for /i.test(t)) return ["Easy", "Medium", "Hard"];
+    const partialDiff = t.match(/I have free LeetCode problems at ([^.]+)\./i);
+    if (partialDiff) {
+      const lvls = partialDiff[1].split(/\s*(?:,|or)\s*/i).map((s) => s.trim()).filter(Boolean);
+      return lvls.concat(["New question (AI)"]);
+    }
+    const noMatchAvail = t.match(/Available levels for [^:]+:\s*([^.]+)\./i);
+    if (noMatchAvail) {
+      const lvls = noMatchAvail[1].split(/\s*,\s*/).map((s) => s.trim()).filter(Boolean);
+      return lvls.map((l) => `Try ${l}`).concat(["New question (AI)", "Switch topic"]);
+    }
+    if (/every free LeetCode problem|seen every LeetCode problem/i.test(t)) {
+      return ["New question (AI)", "Switch topic"];
+    }
+    return [];
   }
 
   function autofillAndSendQuery(text) {
@@ -4414,6 +5171,12 @@
 
       const data = await res.json();
       addMessage("ai", data.final_result, { agent: data.classifier });
+      if (Array.isArray(data.chips) && data.chips.length > 0) {
+        renderChips(data.chips, true);
+      } else {
+        const inferred = data.classifier === "dsa" ? inferDsaChipsFromMessage(data.final_result) : [];
+        if (inferred.length > 0) renderChips(inferred, true);
+      }
     } catch (err) {
       typingRow.remove();
       if (err instanceof AuthError || threadId !== requestThreadId) return;
@@ -4455,7 +5218,7 @@
       <h2>${escapeHtml(heading)}</h2>
       <p>Click a starter prompt below or type any question to begin.</p>
       <div class="empty-prompts-grid">
-        <button type="button" class="empty-prompt-btn" data-prompt="Give me a medium DSA question on arrays and hashing">Practice a medium Arrays &amp; Hashing problem</button>
+        <button type="button" class="empty-prompt-btn" data-prompt="Give me a DSA question">Practice a DSA problem (choose topic &amp; level)</button>
         <button type="button" class="empty-prompt-btn" data-prompt="Give me a behavioral HR question on teamwork or ownership">Practice a STAR behavioral question</button>
         <button type="button" class="empty-prompt-btn" data-prompt="Tell me about the company's interview process, culture, and recent news">Research company process &amp; culture</button>
         <button type="button" class="empty-prompt-btn" data-prompt="Based on my resume, what strengths and gaps should I brush up on for this role?">Check resume gaps &amp; projects to highlight</button>
@@ -4467,15 +5230,95 @@
     messagesContainer.appendChild(card);
   }
 
+  function isDsaProblemMessage(rawText) {
+    const raw = String(rawText || "").trim();
+    if (!raw) return false;
+    return (
+      /\*\*Title:\*\*/i.test(raw) ||
+      /(?:^|\n)\s*(?:\*\*)?(?:Problem|Examples?|Constraints?):?(?:\*\*)?\s*(?:\n|$)/i.test(raw)
+    );
+  }
+
   function parseDsaQuestion(rawText) {
     const raw = String(rawText || "").trim();
+    const lines = raw.split(/\r?\n/);
+
+    // Parse optional structured header lines (Title, Source, Difficulty, Topic, Link)
+    let title = "";
+    let source = "";
+    let difficulty = "";
+    let topic = "";
+    let link = "";
+    let bodyStartIdx = 0;
+
+    for (let i = 0; i < Math.min(lines.length, 8); i++) {
+      const m = lines[i].trim().match(/^\*\*(Title|Source|Difficulty|Topic|Link):\*\*\s*(.+)$/i);
+      if (m) {
+        const key = m[1].toLowerCase();
+        const val = m[2].trim();
+        if (key === "title") title = val;
+        else if (key === "source") source = val;
+        else if (key === "difficulty") difficulty = val;
+        else if (key === "topic") topic = val;
+        else if (key === "link") link = val;
+        bodyStartIdx = i + 1;
+      } else if (lines[i].trim() === "" && bodyStartIdx === i) {
+        bodyStartIdx = i + 1;
+      } else {
+        break;
+      }
+    }
+
+    const bodyText = lines.slice(bodyStartIdx).join("\n").trim();
+
+    // New structured sections: Problem, Example(s), Constraints, Key points, Hint, Solution
+    const sectionRegex = /(?:^|\n)\s*\*\*(Problem|Examples?|Constraints|Key points|Hint|Solution):\*\*\s*(?:\n|$)/gi;
+    const markers = [];
+    let match;
+    while ((match = sectionRegex.exec(bodyText)) !== null) {
+      markers.push({
+        name: match[1].toLowerCase(),
+        index: match.index,
+        endOfHeader: match.index + match[0].length,
+      });
+    }
+
+    if (markers.length > 0) {
+      const sections = { problem: "", examples: "", constraints: "", keyPoints: "", hint: "", solution: "" };
+      for (let i = 0; i < markers.length; i++) {
+        const cur = markers[i];
+        const nextIdx = i + 1 < markers.length ? markers[i + 1].index : bodyText.length;
+        const val = bodyText.slice(cur.endOfHeader, nextIdx).trim();
+        if (cur.name === "problem") sections.problem = val;
+        else if (cur.name.startsWith("example")) sections.examples = val;
+        else if (cur.name === "constraints") sections.constraints = val;
+        else if (cur.name === "key points") sections.keyPoints = val;
+        else if (cur.name === "hint") sections.hint = val;
+        else if (cur.name === "solution") sections.solution = val;
+      }
+      return {
+        title,
+        source,
+        difficulty,
+        topic,
+        link,
+        statement: sections.problem || bodyText.slice(0, markers[0].index).trim(),
+        examples: sections.examples,
+        constraints: sections.constraints,
+        keyPoints: sections.keyPoints,
+        hint: sections.hint,
+        solution: sections.solution,
+      };
+    }
+
+    // Legacy fallback: preserve exact display of old saved DSA messages
     const exMatch = raw.match(/(?:^|\n)\s*(?:\*\*)?Examples?:?(?:\*\*)?\s*\n?/i);
     const conMatch = raw.match(/(?:^|\n)\s*(?:\*\*)?Constraints?:?(?:\*\*)?\s*\n?/i);
     const exIdx = exMatch ? exMatch.index : -1;
     const conIdx = conMatch ? conMatch.index : -1;
 
     if (exIdx === -1 && conIdx === -1) {
-      return { statement: raw, examples: "", constraints: "" };
+      return { title, source, difficulty, topic, link, statement: raw, examples: "", constraints: "", keyPoints: "", hint: "", solution: "" };
     }
 
     let statementEnd = raw.length;
@@ -4495,7 +5338,7 @@
       const conEnd = exIdx > conIdx ? exIdx : raw.length;
       constraints = raw.slice(conStart, conEnd).trim();
     }
-    return { statement, examples, constraints };
+    return { title, source, difficulty, topic, link, statement, examples, constraints, keyPoints: "", hint: "", solution: "" };
   }
 
   function addMessage(role, text, opts = {}) {
@@ -4529,20 +5372,37 @@
     }
 
     let contentHtml = "";
-    if (role === "ai" && opts.agent === "dsa") {
-      const parsed = parseDsaQuestion(text);
+    let parsedDsa = null;
+    if (role === "ai" && opts.agent === "dsa" && isDsaProblemMessage(text)) {
+      parsedDsa = parseDsaQuestion(text);
+      const diffLower = (parsedDsa.difficulty || "").toLowerCase();
+      const diffClass = ["easy", "medium", "hard"].includes(diffLower) ? `diff-${diffLower}` : "";
+      const isAiSource = /ai/i.test(parsedDsa.source || "");
+      const safeLink = /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/?$/i.test(parsedDsa.link || "") ? parsedDsa.link : "";
+      const badgesHtml = [
+        parsedDsa.source ? `<span class="dsa-badge ${isAiSource ? "source-ai" : "source-lc"}">${escapeHtml(parsedDsa.source)}</span>` : "",
+        parsedDsa.difficulty ? `<span class="dsa-badge ${diffClass}">${escapeHtml(parsedDsa.difficulty)}</span>` : "",
+        parsedDsa.topic ? `<span class="dsa-badge">${escapeHtml(parsedDsa.topic)}</span>` : "",
+        safeLink ? `<a class="dsa-lc-link" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">LeetCode &#8599;</a>` : "",
+      ].filter(Boolean).join("");
+
       contentHtml = `
         <div class="dsa-card">
           <div class="dsa-card-head">
-            <span class="dsa-card-title">DSA Challenge</span>
+            <span class="dsa-card-title">${escapeHtml(parsedDsa.title || "DSA Challenge")}</span>
+            ${badgesHtml ? `<div class="dsa-badges-row">${badgesHtml}</div>` : ""}
           </div>
-          <div class="dsa-card-body">${renderMarkdownLite(parsed.statement || text)}</div>
-          ${parsed.examples ? `<div class="dsa-examples-box"><div class="dsa-section-label">Examples</div>${renderMarkdownLite(parsed.examples)}</div>` : ""}
-          ${parsed.constraints ? `<div class="dsa-constraints"><div class="dsa-section-label">Constraints</div>${renderMarkdownLite(parsed.constraints)}</div>` : ""}
+          <div class="dsa-card-body">${renderMarkdownLite(parsedDsa.statement || text)}</div>
+          ${parsedDsa.examples ? `<div class="dsa-examples-box"><div class="dsa-section-label">Example</div>${renderMarkdownLite(parsedDsa.examples)}</div>` : ""}
+          ${parsedDsa.constraints ? `<div class="dsa-constraints"><div class="dsa-section-label">Constraints</div>${renderMarkdownLite(parsedDsa.constraints)}</div>` : ""}
+          ${parsedDsa.keyPoints ? `<div class="dsa-key-points"><div class="dsa-section-label">Key points</div>${renderMarkdownLite(parsedDsa.keyPoints)}</div>` : ""}
           <div class="dsa-card-foot">
-            <button type="button" class="dsa-hint-btn">Hint</button>
+            <button type="button" class="dsa-hint-btn">${parsedDsa.hint ? "Show Hint" : "Hint"}</button>
+            ${parsedDsa.solution ? `<button type="button" class="btn-action-small dsa-solution-btn">Show Solution</button>` : ""}
             <button type="button" class="btn-action-small dsa-open-editor-btn">Code Editor</button>
           </div>
+          ${parsedDsa.hint ? `<div class="dsa-reveal-box dsa-hint-box" style="display:none;"><div class="dsa-section-label">Hint</div>${renderMarkdownLite(parsedDsa.hint)}</div>` : ""}
+          ${parsedDsa.solution ? `<div class="dsa-reveal-box dsa-solution-box" style="display:none;"><div class="dsa-section-label">Solution</div><span class="dsa-solution-warn">AI-generated, please verify.</span>${renderMarkdownLite(parsedDsa.solution.replace(/^>\s*AI-generated, please verify\.?\s*/i, ""))}</div>` : ""}
         </div>
       `;
       setDsaSplitOpen(true);
@@ -4560,11 +5420,28 @@
     `;
 
     const hintBtn = row.querySelector(".dsa-hint-btn");
+    const hintBox = row.querySelector(".dsa-hint-box");
     if (hintBtn) {
       hintBtn.addEventListener("click", () => {
-        hintBtn.disabled = true;
-        hintBtn.textContent = "Hint requested";
-        sendMessage("Give me a progressive hint for the DSA question you just asked without spoiling the full solution.");
+        if (hintBox) {
+          const open = hintBox.style.display === "none";
+          hintBox.style.display = open ? "block" : "none";
+          hintBtn.textContent = open ? "Hide Hint" : "Show Hint";
+        } else {
+          hintBtn.disabled = true;
+          hintBtn.textContent = "Hint requested";
+          sendMessage("Give me a progressive hint for the DSA question you just asked without spoiling the full solution.");
+        }
+      });
+    }
+
+    const solBtn = row.querySelector(".dsa-solution-btn");
+    const solBox = row.querySelector(".dsa-solution-box");
+    if (solBtn && solBox) {
+      solBtn.addEventListener("click", () => {
+        const open = solBox.style.display === "none";
+        solBox.style.display = open ? "block" : "none";
+        solBtn.textContent = open ? "Hide Solution" : "Show Solution";
       });
     }
 
@@ -4706,32 +5583,108 @@
       .replace(/\*([^*\n]+?)\*/g, "<em>$1</em>");
   }
 
-  // App init
+  // Landing Page setup (interviewer asset path + smooth focus to #signin)
+  function initLandingPage() {
+    const imgEl = document.getElementById("lp-interviewer-img");
+    if (imgEl) {
+      const isLocalOrBackend = ["localhost", "127.0.0.1", ""].includes(window.location.hostname) ||
+        window.location.hostname.endsWith(".onrender.com");
+      imgEl.src = (isLocalOrBackend || !API_BASE) ? "/static/interviewer-preview.png" : "./interviewer-preview.png";
+    }
+
+    function focusSignIn(e) {
+      const box = document.getElementById("signin");
+      if (!box) return;
+      if (e) e.preventDefault();
+      const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      box.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" });
+      const pwVisible = authStepDetails && authStepDetails.style.display !== "none";
+      const target = pwVisible ? authPassword : authEmail;
+      setTimeout(() => target?.focus({ preventScroll: true }), prefersReduced ? 0 : 220);
+    }
+
+    document.getElementById("lp-start-practising-cta")?.addEventListener("click", focusSignIn);
+    document.querySelector('#view-auth .ed-nav a[href="#signin"]')?.addEventListener("click", focusSignIn);
+  }
+
+  // App init: check session BEFORE showing landing page or app UI
   (async function init() {
-    showView("auth");
-    try {
-      await ensureAuthConfig();
-    } catch (_) {}
+    initLandingPage();
+    // Purge legacy browser storage tokens cleanly now that HttpOnly cookies are used
+    localStorage.removeItem("coach_token");
+    localStorage.removeItem("coach_neon_session_token");
+    setGoogleBtnLoading(false);
 
-    token = localStorage.getItem(TOKEN_KEY);
-    sessionToken = localStorage.getItem(SESSION_TOKEN_KEY);
-    if (!token && !sessionToken) return;
+    const urlParams = new URLSearchParams(window.location.search);
+    const gErr = urlParams.get("google_error");
+    const gLink = urlParams.get("google_link");
+    const targetView = urlParams.get("view");
+    if (gErr || gLink || targetView) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
 
+    if (gLink === "1") {
+      showView("auth");
+      ensureAuthConfig().catch(() => {});
+      try {
+        const pRes = await fetch(`${API_BASE}/auth/google/pending`, { credentials: fetchCredsMode() });
+        if (pRes.ok) {
+          const pData = await pRes.json();
+          if (pData?.pending) {
+            openGoogleLinkBox(pData.email || "");
+            return;
+          }
+        }
+      } catch (_) {}
+      showError(authError, GOOGLE_ERROR_MESSAGES.invalid_state);
+      return;
+    }
+
+    const bootCtrl = new AbortController();
+    const bootTimer = setTimeout(() => bootCtrl.abort(), 6500);
     try {
-      const res = await authFetch(`${API_BASE}/auth/me`);
-      if (res.ok) {
-        const me = await res.json();
+      const [, meResult] = await Promise.allSettled([
+        ensureAuthConfig(),
+        fetch(`${API_BASE}/auth/me`, {
+          credentials: fetchCredsMode(),
+          signal: bootCtrl.signal,
+        }),
+      ]);
+
+      if (meResult.status === "fulfilled" && meResult.value.ok) {
+        const me = await meResult.value.json();
         userEmail = (me.email || "").toLowerCase();
         const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
         userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
-        await enterApp();
-      } else {
-        forceLogin();
+        await enterApp(targetView === "home" ? "home" : null);
+        return;
       }
-    } catch (_) {
+
       showView("auth");
-      token = null;
-      sessionToken = null;
+      if (gErr && GOOGLE_ERROR_MESSAGES[gErr]) {
+        showError(authError, GOOGLE_ERROR_MESSAGES[gErr]);
+      } else if (meResult.status === "rejected") {
+        const timedOut = meResult.reason?.name === "AbortError";
+        showError(
+          authError,
+          timedOut
+            ? "Session check took too long. Please sign in again."
+            : "Could not check your session. Please sign in."
+        );
+      } else if (meResult.value.status !== 401) {
+        showError(authError, "Could not verify your session right now. Please sign in.");
+      }
+    } catch (err) {
+      showView("auth");
+      const timedOut = err?.name === "AbortError";
+      showError(
+        authError,
+        timedOut
+          ? "Session check took too long. Please sign in again."
+          : "Could not check your session. Please sign in."
+      );
+    } finally {
+      clearTimeout(bootTimer);
     }
   })();
   window.CoachBridge = {

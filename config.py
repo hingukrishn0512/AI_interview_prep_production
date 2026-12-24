@@ -1,7 +1,11 @@
+import logging
+import secrets
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _CLOUD_SSL_HOSTS = (".neon.tech", ".supabase.com", ".supabase.co")
+_PROCESS_FALLBACK_SECRET = secrets.token_urlsafe(48)
+_cfg_logger = logging.getLogger("interview_coach.config")
 
 
 def _needs_default_ssl(hostname: str | None) -> bool:
@@ -64,6 +68,43 @@ class Settings(BaseSettings):
     neon_auth_url: str
     neon_auth_jwks_url: str = ""
     jwt_secret: str = ""
+    environment: str = "development"
+    debug: bool = False
+    app_secret_key: str = ""
+    admin_secret: str = ""
+    allowed_origins: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in ("prod", "production")
+
+    @property
+    def effective_app_secret(self) -> str:
+        val = self.app_secret_key.strip()
+        if val:
+            return val
+        if self.is_production:
+            _cfg_logger.warning("APP_SECRET_KEY is not set in production; using ephemeral per-boot secret.")
+        return _PROCESS_FALLBACK_SECRET
+
+    @property
+    def parsed_allowed_origins(self) -> list[str]:
+        origins = [
+            o.strip().rstrip("/")
+            for o in self.allowed_origins.split(",")
+            if o.strip()
+        ]
+        if not origins and not self.is_production:
+            return [
+                "http://localhost:8000",
+                "http://127.0.0.1:8000",
+                "http://localhost:8001",
+                "http://127.0.0.1:8001",
+            ]
+        return origins
 
     @property
     def async_database_url(self) -> str:

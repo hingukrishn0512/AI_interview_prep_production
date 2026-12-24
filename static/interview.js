@@ -81,7 +81,7 @@ function setInterviewerStatus(text, avatarState) {
 function showProctorWarning(msg, severity) {
   const banner = el("iv-proctor-warning");
   if (!banner) return;
-  banner.textContent = `Proctor Notice (${severity}): ${msg}`;
+  banner.textContent = `Focus notice: ${msg}`;
   banner.style.display = "block";
   clearTimeout(banner._hideTimer);
   banner._hideTimer = setTimeout(() => {
@@ -111,7 +111,7 @@ function updateCamTag(label, level = "ok") {
 function updateIntegrityBadge(score) {
   const badge = el("iv-integrity-pill");
   if (!badge) return;
-  badge.textContent = `Integrity: ${score}%`;
+  badge.textContent = `Focus: ${score}%`;
   badge.classList.toggle("warn", score < 85);
 }
 
@@ -768,10 +768,10 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
     panel.innerHTML = `
       <div class="iv-report-empty">
         <h2>You didn't answer any questions</h2>
-        <p>Answer at least one question in the interview room to unlock your scores, speaking analysis, and coaching tips.</p>
+        <p>Answer at least one question to see your scores and tips.</p>
         <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
           <button type="button" class="btn-action-small primary" id="iv-try-again-btn">Try again</button>
-          <button type="button" class="btn-action-small" id="iv-back-chat-btn">Back to HireReady Chat</button>
+          <button type="button" class="btn-action-small" id="iv-back-chat-btn">Back to Chat</button>
           <button type="button" class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
         </div>
         <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
@@ -793,16 +793,20 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
             <div class="iv-turn-detail-grid">
               <div class="iv-turn-box good">
                 <div class="iv-turn-box-label">What was good</div>
-                <div>${escapeHtml(fb.good || "Clear response.")}</div>
+                <div>${escapeHtml(fb.good || "Clear answer.")}</div>
               </div>
               <div class="iv-turn-box missing">
                 <div class="iv-turn-box-label">What was missing</div>
                 <div>${escapeHtml(fb.missing || "Nothing major noted.")}</div>
               </div>
-              <div class="iv-turn-box better">
+              <div class="iv-turn-box better" style="grid-column:1 / -1;">
                 <div class="iv-turn-box-label">Better answer</div>
                 <div>${escapeHtml(fb.better || fb.summary || "")}</div>
               </div>
+            </div>
+            <div class="iv-fb-metrics" style="margin-top:6px;">
+              <span>Speed: <strong>${t.wpm ?? 0} words/min</strong></span>
+              <span>Filler words: <strong>${t.filler_count ?? 0}</strong></span>
             </div>`
           : `<div class="iv-fb-note">${escapeHtml(fb.summary || "")}</div>`;
 
@@ -811,48 +815,50 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
           <div class="iv-report-turn-q">Q${t.turn_index}: ${escapeHtml(t.question_text)}</div>
           <div><strong style="color:var(--text-secondary);">My answer:</strong> ${escapeHtml(t.transcript)}</div>
           <div class="iv-fb-metrics">
-            <span>Correctness: <strong>${t.correctness_score ?? "-"}%</strong></span>
+            <span>Answer score: <strong>${t.correctness_score ?? "-"}%</strong></span>
             <span>Confidence: <strong>${t.confidence_score ?? "-"}%</strong></span>
-            <span>WPM: <strong>${t.wpm ?? 0}</strong></span>
-            <span>Fillers: <strong>${t.filler_count ?? 0}</strong></span>
           </div>
           ${feedbackSection}
         </div>`;
       })
       .join("");
 
+    const rawEvents = report.proctor_events || [];
+    const eventsSummary = rawEvents.length > 0
+      ? `${rawEvents.length} focus or camera note${rawEvents.length === 1 ? "" : "s"} recorded.`
+      : "All good — no focus or camera issues detected.";
     const eventsHtml =
-      (report.proctor_events || []).length > 0
-        ? report.proctor_events.map((e) => `<li>${escapeHtml(formatProctorEventText(e))}</li>`).join("")
-        : "<li>No focus or camera issues detected during your interview.</li>";
+      rawEvents.length > 0
+        ? rawEvents.map((e) => `<li>${escapeHtml(formatProctorEventText(e))}</li>`).join("")
+        : "<li>Your face stayed visible and you stayed on the interview tab.</li>";
 
     panel.innerHTML = `
       <div class="iv-report-header">
         <div>
-          <h2>Mock Interview Scorecard</h2>
-          <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} interview complete</p>
+          <h2>Interview Scorecard</h2>
+          <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} practice finished</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
           <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
-          <button class="btn-action-small" id="iv-open-home-btn">Past Analysis</button>
+          <button class="btn-action-small" id="iv-open-home-btn">Past Scores</button>
           <button class="btn-action-small primary" id="iv-try-again-btn">Practice Again</button>
-          <button class="btn-action-small" id="iv-back-chat-btn">Back to HireReady Chat</button>
+          <button class="btn-action-small" id="iv-back-chat-btn">Back to Chat</button>
         </div>
       </div>
       <div class="iv-report-grid">
         <div class="iv-stat-box"><div class="label">Overall</div><div class="val ${scoreToneClass(report.overall_score)}">${report.overall_score ?? "-"}%</div></div>
-        <div class="iv-stat-box"><div class="label">Correctness</div><div class="val ${scoreToneClass(report.correctness_score)}">${report.correctness_score ?? "-"}%</div></div>
+        <div class="iv-stat-box"><div class="label">Answers</div><div class="val ${scoreToneClass(report.correctness_score)}">${report.correctness_score ?? "-"}%</div></div>
         <div class="iv-stat-box"><div class="label">Confidence</div><div class="val ${scoreToneClass(report.confidence_score)}">${report.confidence_score ?? "-"}%</div></div>
-        <div class="iv-stat-box"><div class="label">Communication</div><div class="val ${scoreToneClass(report.communication_score)}">${report.communication_score ?? "-"}%</div></div>
-        <div class="iv-stat-box"><div class="label">Integrity</div><div class="val ${scoreToneClass(report.integrity_score ?? 100)}">${report.integrity_score ?? 100}%</div></div>
+        <div class="iv-stat-box"><div class="label">Speaking</div><div class="val ${scoreToneClass(report.communication_score)}">${report.communication_score ?? "-"}%</div></div>
+        <div class="iv-stat-box"><div class="label">Focus</div><div class="val ${scoreToneClass(report.integrity_score ?? 100)}">${report.integrity_score ?? 100}%</div></div>
       </div>
       <div class="iv-report-card">
-        <h3>Panel Summary</h3>
+        <h3>Summary</h3>
         <p style="white-space:pre-line; font-size:14px; color:var(--text-secondary); line-height:1.65;">${escapeHtml(report.summary_feedback || "")}</p>
       </div>
       <div class="iv-report-card">
-        <h3>Question-by-Question Breakdown</h3>
+        <h3>Your Answers</h3>
         ${turnsHtml}
       </div>
       <div class="iv-report-card">
@@ -1054,8 +1060,21 @@ export async function openMockInterviewBriefing(
   if (prefs && typeof prefs.autoRecord === "boolean") {
     recordVideoEnabled = prefs.autoRecord;
   }
+  const consentEl = el("iv-consent-checkbox");
+  if (consentEl) {
+    consentEl.checked = false;
+  }
+  syncBeginConsentBtn();
   syncBriefRecordBtn();
   startBriefingPreview();
+}
+
+function syncBeginConsentBtn() {
+  const btn = el("iv-begin-btn");
+  const consent = el("iv-consent-checkbox");
+  if (btn && consent) {
+    btn.disabled = !consent.checked;
+  }
 }
 
 function syncBriefRecordBtn() {
@@ -1423,7 +1442,9 @@ function bindInterviewControls() {
     recordVideoEnabled = !recordVideoEnabled;
     syncBriefRecordBtn();
   });
+  el("iv-consent-checkbox")?.addEventListener("change", syncBeginConsentBtn);
   el("iv-begin-btn")?.addEventListener("click", () => {
+    if (el("iv-consent-checkbox") && !el("iv-consent-checkbox").checked) return;
     const sid = pendingSessionId || bridge().getThreadId();
     const t = el("iv-brief-type")?.value || "mixed";
     const d = el("iv-brief-difficulty")?.value || "medium";

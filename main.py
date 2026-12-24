@@ -1,30 +1,35 @@
 import os
+import io
+import hmac
 import uuid
 import time
 import asyncio
 import logging
 import tempfile
 import threading
-import traceback
+from html import escape as html_escape
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, delete, func
+from pypdf import PdfReader
+from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 import structlog
 
 
-from auth import router as auth_router, current_user, ensure_user_record
+from auth import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, router as auth_router, current_user, ensure_user_record
 from config import settings
 from db.models import User, ChatSession, Message
 from db.session import get_db
 from interview_router import router as interview_router
 from logging_setup import setup_logging
 from ratelimit import chat_per_day, chat_per_minute, session_per_hour
+from security import generate_csrf_token, is_https_request
 
 
 setup_logging()
@@ -65,8 +70,7 @@ def _load_in_background():
 
     except Exception as e:
         load_error = e
-        logger.error("Graph failed to build: %s", e)
-        traceback.print_exc()
+        logger.exception("Graph failed to build: %s", e)
 
 
 
@@ -90,19 +94,81 @@ def require_ready():
         )
 
 
-app = FastAPI(title="HireReady API")
+app = FastAPI(
+    title="HireReady API",
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
+)
 app.include_router(auth_router)
 app.include_router(interview_router)
-# The frontend is served by this same app, so CORS is only needed if you host the
-# UI somewhere else (the wake-up page needs it to check /health). Credentials are
-# off because "*" origins + credentials is not a valid combination.
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.parsed_allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "X-Admin-Secret", "Authorization", "X-Request-ID"],
 )
+
+_CSP_HEADER = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob:; "
+    "media-src 'self' blob:; "
+    "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; "
+    "frame-ancestors 'none'; "
+    "object-src 'none'; "
+    "base-uri 'self'"
+)
+
+
+def _is_trusted_origin(request: Request, origin_header: str) -> bool:
+    clean = origin_header.strip().rstrip("/")
+    if not clean:
+        return True
+    host = (request.headers.get("host") or "").split(":")[0].lower()
+    req_netloc = (request.headers.get("host") or "").lower()
+    parsed = urlsplit(clean)
+    origin_netloc = parsed.netloc.lower()
+    if origin_netloc and (origin_netloc == req_netloc or parsed.hostname == host):
+        return True
+    return clean in settings.parsed_allowed_origins
+
+
+@app.middleware("http")
+async def security_and_csrf_middleware(request: Request, call_next):
+    # Verify CSRF double-submit + Origin on state-changing cookie requests
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin", "")
+        if origin and not _is_trusted_origin(request, origin):
+            return JSONResponse({"detail": "Cross-site origin blocked."}, status_code=403)
+        referer = request.headers.get("referer", "")
+        if not origin and referer:
+            ref_parts = urlsplit(referer)
+            ref_origin = f"{ref_parts.scheme}://{ref_parts.netloc}" if ref_parts.netloc else ""
+            if ref_origin and not _is_trusted_origin(request, ref_origin):
+                return JSONResponse({"detail": "Cross-site referer blocked."}, status_code=403)
+
+        has_bearer = (request.headers.get("authorization") or "").lower().startswith("bearer ")
+        has_cookie_auth = bool(request.cookies.get(SESSION_COOKIE_NAME))
+        if has_cookie_auth or not has_bearer:
+            cookie_csrf = request.cookies.get(CSRF_COOKIE_NAME) or ""
+            header_csrf = request.headers.get("x-csrf-token") or ""
+            if not cookie_csrf or not header_csrf or not hmac.compare_digest(cookie_csrf, header_csrf):
+                return JSONResponse({"detail": "Invalid or missing CSRF token."}, status_code=403)
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    response.headers["Content-Security-Policy"] = _CSP_HEADER
+    if is_https_request(request):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 # One request_id per request, attached to every log line made while handling it
@@ -147,6 +213,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     final_result: str
     classifier: str
+    chips: list[str] = Field(default_factory=list)
 
 
 class RenameSessionRequest(BaseModel):
@@ -214,8 +281,19 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.get("/")
-def serve_frontend():
-    return FileResponse("static/index.html", headers={"Cache-Control": "no-store"})
+def serve_frontend(request: Request):
+    resp = FileResponse("static/index.html", headers={"Cache-Control": "no-store"})
+    if not request.cookies.get(CSRF_COOKIE_NAME):
+        resp.set_cookie(
+            key=CSRF_COOKIE_NAME,
+            value=generate_csrf_token(),
+            max_age=7 * 24 * 60 * 60,
+            httponly=False,
+            secure=is_https_request(request),
+            samesite="lax",
+            path="/",
+        )
+    return resp
 
 
 # --- endpoints ---
@@ -226,13 +304,27 @@ def health_check():
     return {"status": "ok", "ready": is_ready()}
 
 
+def _require_admin_secret(request: Request) -> None:
+    expected = settings.admin_secret.strip()
+    if not expected:
+        raise HTTPException(status_code=404, detail="Not found.")
+    provided = request.headers.get("x-admin-secret", "").strip()
+    if not provided:
+        auth = request.headers.get("authorization", "")
+        if auth.lower().startswith("bearer "):
+            provided = auth.split(" ", 1)[1].strip()
+    if not provided or not hmac.compare_digest(expected, provided):
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
+
 @app.get("/admin/users")
 async def get_admin_users(
     request: Request,
     format: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """Returns in-depth per-user session and message metrics, rendered as an HTML dashboard or JSON."""
+    """Returns per-user session metrics (requires ADMIN_SECRET header)."""
+    _require_admin_secret(request)
     stmt = (
         select(User)
         .options(selectinload(User.sessions).selectinload(ChatSession.messages))
@@ -304,19 +396,19 @@ async def get_admin_users(
     rows_html = ""
     for u in user_data:
         sessions_badges = "".join(
-            f'<div class="session-pill"><strong>{s["title"]}</strong> <span class="badge-count">({s["messages"]} msgs)</span></div>'
+            f'<div class="session-pill"><strong>{html_escape(str(s["title"]))}</strong> <span class="badge-count">({s["messages"]} msgs)</span></div>'
             for s in u["sessions"]
         ) or '<span style="color:#71717a; font-size:12px;">No sessions started yet</span>'
 
-        agents_str = ", ".join(f"{k.upper()}: {v}" for k, v in u["agent_breakdown"].items()) or "-"
+        agents_str = html_escape(", ".join(f"{k.upper()}: {v}" for k, v in u["agent_breakdown"].items()) or "-")
 
         rows_html += f"""
         <tr>
-          <td><strong style="color:#ffffff;">{u["email"]}</strong></td>
-          <td style="color:#a1a1aa; font-size:12.5px;">{u["joined"]}</td>
+          <td><strong style="color:#ffffff;">{html_escape(str(u["email"]))}</strong></td>
+          <td style="color:#a1a1aa; font-size:12.5px;">{html_escape(str(u["joined"]))}</td>
           <td><span class="count-pill">{u["session_count"]}</span></td>
           <td><span class="count-pill">{u["message_count"]}</span></td>
-          <td style="color:#a1a1aa; font-size:12px;">{u["last_active"]}</td>
+          <td style="color:#a1a1aa; font-size:12px;">{html_escape(str(u["last_active"]))}</td>
           <td style="color:#a1a1aa; font-size:12px;">{agents_str}</td>
           <td><div class="session-pills-wrap">{sessions_badges}</div></td>
         </tr>
@@ -419,8 +511,8 @@ async def get_admin_users(
 
 @app.post("/session", response_model=StartSessionResponse)
 async def start_session(
-    company_name: str = Form(...),
-    role: str = Form(...),
+    company_name: str = Form(..., max_length=120),
+    role: str = Form(..., max_length=120),
     resume: UploadFile = File(...),
     user: dict = Depends(session_per_hour),
     db: AsyncSession = Depends(get_db),
@@ -434,22 +526,38 @@ async def start_session(
     role = role.strip()
     if not company_name or not role:
         raise HTTPException(status_code=400, detail="Company and role are required.")
+    if len(company_name) > 120 or len(role) > 120:
+        raise HTTPException(status_code=400, detail="Company and role must be 120 characters or less.")
 
     await asyncio.to_thread(cleanup_old_sessions)
+
+    orig_name = (resume.filename or "").lower()
+    if orig_name and not orig_name.endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Resume must be a .pdf file.")
 
     # Read one byte past the limit, so oversized files are rejected without
     # loading the whole thing into memory.
     data = await resume.read(MAX_RESUME_BYTES + 1)
     if len(data) > MAX_RESUME_BYTES:
         raise HTTPException(status_code=413, detail="Resume is too large (max 5 MB).")
-    if not data.startswith(b"%PDF"):
+    if not data.startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="Please upload a valid PDF file.")
+
+    try:
+        pdf_reader = PdfReader(io.BytesIO(data))
+        if len(pdf_reader.pages) < 1 or len(pdf_reader.pages) > 25:
+            raise HTTPException(status_code=400, detail="Resume PDF must contain 1 to 25 pages.")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read PDF file. Please upload a valid PDF.")
 
     thread_id = str(uuid.uuid4())
 
     tmp_path = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        # Always write with a server-generated UUID path (never client filename)
+        with tempfile.NamedTemporaryFile(prefix=f"{thread_id}_", suffix=".pdf", delete=False) as tmp:
             tmp.write(data)
             tmp_path = tmp.name
 
@@ -463,8 +571,7 @@ async def start_session(
             detail="Couldn't read text from that PDF. Make sure it isn't a scanned image.",
         )
     except Exception as e:
-        logger.error("Resume processing failed: %s", e)
-        traceback.print_exc()
+        logger.exception("Resume processing failed: %s", e)
         raise HTTPException(
             status_code=500,
             detail="Couldn't process your resume. Please try again.",
@@ -621,9 +728,7 @@ async def chat(
             detail="The AI provider is rate-limiting requests right now. Please wait a few seconds and try again.",
         )
     except Exception as e:
-        # Log the FULL traceback server-side so the real cause is visible in the logs.
-        logger.error("chat() failed for thread %s: %s", payload.thread_id, e)
-        traceback.print_exc()
+        logger.exception("chat() failed for thread %s: %s", payload.thread_id, e)
         raise HTTPException(
             status_code=500,
             detail="Something went wrong while generating the answer. Please try again.",
@@ -664,6 +769,7 @@ async def chat(
     return ChatResponse(
         final_result=result["final_result"],
         classifier=result["classifier"],
+        chips=list(result.get("chips") or []),
     )
 
 
@@ -721,4 +827,9 @@ async def session_messages(
 if __name__ == "__main__":
     import uvicorn
     # Keep a single worker so this process owns one shared graph/checkpointer pool.
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=settings.debug and not settings.is_production,
+    )
