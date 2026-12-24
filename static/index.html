@@ -350,8 +350,11 @@
   }
   .account-chevron {
     color: var(--text-secondary);
-    font-size: 12px;
     flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+  .account-trigger-btn[aria-expanded="true"] .account-chevron {
+    transform: rotate(180deg);
   }
   .account-menu-popover {
     display: none;
@@ -1150,9 +1153,20 @@
     cursor: pointer;
     transition: border-color 0.15s, background 0.15s;
   }
-  .file-drop-box:hover {
+  .file-drop-box:hover,
+  .file-drop-box.drag-over {
     border-color: var(--accent);
-    background: rgba(91, 140, 255, 0.06);
+    background: rgba(91, 140, 255, 0.12);
+  }
+  .file-drop-box.has-file {
+    border-style: solid;
+    border-color: rgba(60, 201, 142, 0.5);
+  }
+  .setup-missing-text {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    min-height: 16px;
   }
   .file-drop-box input {
     position: absolute;
@@ -2828,7 +2842,9 @@
           <div class="user-avatar-circle" id="user-avatar">U</div>
           <span class="user-email-text" id="user-email-label">Account</span>
         </div>
-        <span class="account-chevron">⌄</span>
+        <svg class="account-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
       </button>
     </div>
   </aside>
@@ -3108,8 +3124,8 @@
 
         <div class="auth-field">
           <label for="resume">Resume (PDF)</label>
-          <label class="file-drop-box" for="resume">
-            <span id="resume-label" style="font-size:13px; color:var(--text-secondary);">Upload text-based PDF (max 5 MB)</span>
+          <label class="file-drop-box" id="resume-drop-box" for="resume">
+            <span id="resume-label" style="font-size:13px; color:var(--text-secondary);">Drag &amp; drop PDF resume here, or Browse (max 5 MB)</span>
             <span class="btn-action-small">Browse</span>
             <input id="resume" type="file" accept="application/pdf,.pdf">
           </label>
@@ -3148,7 +3164,8 @@
           </div>
         </div>
 
-        <button class="btn-auth-submit" id="start-btn">Start session</button>
+        <button class="btn-auth-submit" id="start-btn" disabled>Start session</button>
+        <div class="setup-missing-text" id="setup-missing-msg"></div>
         <div class="error-text" id="setup-error"></div>
       </div>
     </section>
@@ -3663,9 +3680,14 @@
   const companyInput = document.getElementById("company");
   const roleInput = document.getElementById("role");
   const resumeInput = document.getElementById("resume");
+  const resumeDropBox = document.getElementById("resume-drop-box");
   const resumeLabel = document.getElementById("resume-label");
   const startBtn = document.getElementById("start-btn");
+  const setupMissingMsg = document.getElementById("setup-missing-msg");
   const setupError = document.getElementById("setup-error");
+  let selectedResumeFile = null;
+  let hasSavedResume = false;
+  let setupBusy = false;
 
   const chatScroller = document.getElementById("chat-scroller");
   const messagesContainer = document.getElementById("messages-container");
@@ -3838,16 +3860,136 @@
     authTogglePw.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
   });
 
-  // Setup form
-  resumeInput.addEventListener("change", () => {
-    const f = resumeInput.files[0];
-    if (f) {
-      const kb = Math.max(1, Math.round(f.size / 1024));
-      resumeLabel.textContent = `${f.name} (${kb} KB)`;
+  // Setup form: resume status, drag-and-drop, and live backend-matched validation
+  function refreshResumeLabel() {
+    if (!resumeLabel) return;
+    if (selectedResumeFile) {
+      const kb = Math.max(1, Math.round(selectedResumeFile.size / 1024));
+      resumeLabel.textContent = `${selectedResumeFile.name} (${kb} KB)`;
       resumeLabel.style.color = "var(--text-primary)";
+      resumeDropBox?.classList.add("has-file");
+    } else if (hasSavedResume) {
+      resumeLabel.textContent = "Using your saved resume — drop a PDF or Browse to replace";
+      resumeLabel.style.color = "var(--success)";
+      resumeDropBox?.classList.add("has-file");
     } else {
-      resumeLabel.textContent = "Upload text-based PDF (max 5 MB)";
+      resumeLabel.textContent = "Drag & drop PDF resume here, or Browse (max 5 MB)";
       resumeLabel.style.color = "var(--text-secondary)";
+      resumeDropBox?.classList.remove("has-file");
+    }
+  }
+
+  function syncStartSessionBtn() {
+    if (!startBtn) return;
+    const company = companyInput.value.trim();
+    const role = roleInput.value.trim();
+    const missing = [];
+    if (!company) missing.push("Target Company");
+    if (!role) missing.push("Target Role");
+    if (!selectedResumeFile && !hasSavedResume) missing.push("Resume (PDF)");
+
+    const tooLong = company.length > 120 || role.length > 120;
+    startBtn.disabled = setupBusy || missing.length > 0 || tooLong;
+
+    if (setupMissingMsg) {
+      if (tooLong) {
+        setupMissingMsg.textContent = "Company and role must be 120 characters or less.";
+      } else if (missing.length > 0) {
+        setupMissingMsg.textContent = `Missing: ${missing.join(", ")}`;
+      } else {
+        setupMissingMsg.textContent = "";
+      }
+    }
+  }
+
+  function handlePickedResumeFile(file) {
+    setupError.style.display = "none";
+    if (!file) {
+      selectedResumeFile = null;
+      refreshResumeLabel();
+      syncStartSessionBtn();
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      selectedResumeFile = null;
+      if (resumeInput) resumeInput.value = "";
+      refreshResumeLabel();
+      syncStartSessionBtn();
+      showError(setupError, "Resume must be a .pdf file.");
+      return;
+    }
+    if (file.size <= 0) {
+      selectedResumeFile = null;
+      if (resumeInput) resumeInput.value = "";
+      refreshResumeLabel();
+      syncStartSessionBtn();
+      showError(setupError, "Please upload a valid non-empty PDF file.");
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      selectedResumeFile = null;
+      if (resumeInput) resumeInput.value = "";
+      refreshResumeLabel();
+      syncStartSessionBtn();
+      showError(setupError, "Resume is too large (max 5 MB).");
+      return;
+    }
+    selectedResumeFile = file;
+    refreshResumeLabel();
+    syncStartSessionBtn();
+  }
+
+  async function loadSavedResumeStatus() {
+    try {
+      const res = await authFetch(`${API_BASE}/resume/saved`);
+      if (!res.ok) return false;
+      const data = await res.json();
+      hasSavedResume = Boolean(data && data.has_saved_resume);
+    } catch (_) {
+      hasSavedResume = false;
+    }
+    refreshResumeLabel();
+    syncStartSessionBtn();
+    return hasSavedResume;
+  }
+
+  companyInput?.addEventListener("input", () => {
+    setupError.style.display = "none";
+    syncStartSessionBtn();
+  });
+  roleInput?.addEventListener("input", () => {
+    setupError.style.display = "none";
+    syncStartSessionBtn();
+  });
+
+  resumeInput.addEventListener("change", () => {
+    handlePickedResumeFile(resumeInput.files?.[0] || null);
+  });
+
+  resumeDropBox?.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resumeDropBox.classList.add("drag-over");
+  });
+  resumeDropBox?.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resumeDropBox.classList.add("drag-over");
+  });
+  resumeDropBox?.addEventListener("dragleave", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!resumeDropBox.contains(e.relatedTarget)) {
+      resumeDropBox.classList.remove("drag-over");
+    }
+  });
+  resumeDropBox?.addEventListener("drop", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resumeDropBox.classList.remove("drag-over");
+    const dropped = e.dataTransfer?.files?.[0] || null;
+    if (dropped) {
+      handlePickedResumeFile(dropped);
     }
   });
 
@@ -4064,6 +4206,8 @@
       topSessionWrap.style.display = "flex";
       topTitle.textContent = "New chat";
       topActions.style.display = "none";
+      refreshResumeLabel();
+      syncStartSessionBtn();
     } else if (view === "chat") {
       topAuthBrand.style.display = "none";
       topSessionWrap.style.display = "flex";
@@ -4169,7 +4313,7 @@
       const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
       userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
       closeGoogleLinkPrompt();
-      await enterApp(true);
+      await enterApp();
     } catch (err) {
       if (!(err instanceof AuthError)) showError(authError, err.message);
     } finally {
@@ -4372,7 +4516,7 @@
       userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
       authPassword.value = "";
       authName.value = "";
-      await enterApp(true);
+      await enterApp();
     } catch (err) {
       if (err instanceof AuthError) return;
       showError(authError, err.message);
@@ -4389,6 +4533,17 @@
 
   async function refreshPastInterviewsView(renderFull = false) {
     try {
+      if (!Array.isArray(sessionsCache) || sessionsCache.length === 0) {
+        btnSidebarHome.style.display = "none";
+        if (renderFull) {
+          homeStatsGrid.innerHTML = "";
+          homeInsightGrid.style.display = "none";
+          homePastList.innerHTML = "";
+          homePastEmpty.style.display = "block";
+          homePastEmpty.textContent = "No mock interviews recorded yet.";
+        }
+        return false;
+      }
       const recentSubset = sessionsCache.slice(0, 8);
       const lists = await Promise.all(
         recentSubset.map(async (s) => {
@@ -4404,7 +4559,7 @@
 
       // Show Home (Past Interviews & Analysis) in sidebar only after user has mock interviews
       btnSidebarHome.style.display = allPast.length > 0 ? "flex" : "none";
-      if (!renderFull) return;
+      if (!renderFull) return allPast.length > 0;
 
       const scored = allPast.filter((it) => it.overall_score !== null && it.overall_score !== undefined);
       const unanswered = allPast.filter((it) => it.overall_score === null || it.overall_score === undefined);
@@ -4551,7 +4706,10 @@
         details.appendChild(listWrap);
         homePastList.appendChild(details);
       }
-    } catch (_) {}
+      return allPast.length > 0;
+    } catch (_) {
+      return false;
+    }
   }
 
   function loadUserPrefs() {
@@ -4577,6 +4735,7 @@
     startBtn.textContent = isInterview ? "Start 3D Mock Interview" : "Start session";
     if (setupInterviewType && prefs.focus) setupInterviewType.value = prefs.focus;
     if (setupInterviewDifficulty && prefs.diff) setupInterviewDifficulty.value = prefs.diff;
+    syncStartSessionBtn();
   }
 
   function getAvatarInitial() {
@@ -4633,29 +4792,18 @@
   async function enterApp(landingMode = null) {
     renderAvatarUI();
     applyUserPrefsToSetup();
-    await loadSidebarSessions();
+    await Promise.all([loadSidebarSessions(), loadSavedResumeStatus()]);
+    const hasSavedInterviews = await refreshPastInterviewsView(false);
 
-    if (landingMode === "home") {
-      clearChatUI();
-      if (btnSidebarHome) btnSidebarHome.style.display = "flex";
-      showView("home");
-      return;
-    }
-
-    refreshPastInterviewsView(false);
-
-    if (landingMode === true || landingMode === "setup") {
-      clearChatUI();
+    clearChatUI();
+    if (landingMode === "setup") {
       showView("setup");
       return;
     }
 
-    const savedThread = localStorage.getItem(ACTIVE_THREAD_KEY);
-    const savedTitle = localStorage.getItem(ACTIVE_TITLE_KEY);
-    if (savedThread && sessionsCache.some((s) => s.id === savedThread)) {
-      openSessionById(savedThread, savedTitle || "HireReady");
-    } else if (sessionsCache.length > 0) {
-      openSessionById(sessionsCache[0].id, sessionsCache[0].title);
+    if (landingMode === "home" || hasSavedInterviews) {
+      if (btnSidebarHome) btnSidebarHome.style.display = "flex";
+      showView("home");
     } else {
       showView("setup");
     }
@@ -4664,6 +4812,9 @@
   function forceLogin(msg) {
     userEmail = null;
     userDisplayName = null;
+    hasSavedResume = false;
+    selectedResumeFile = null;
+    setupBusy = false;
     accountMenuPopover?.classList.remove("open");
     accountMenuTrigger?.setAttribute("aria-expanded", "false");
     topDeleteDropdown?.classList.remove("open");
@@ -4828,22 +4979,39 @@
   async function startSession() {
     const company = companyInput.value.trim();
     const role = roleInput.value.trim();
-    const file = resumeInput.files[0];
+    const file = selectedResumeFile || resumeInput.files?.[0] || null;
 
-    if (!company || !role || !file) {
-      showError(setupError, "Please enter company, role, and upload your resume.");
+    if (!company || !role) {
+      showError(setupError, "Please enter your target company and role.");
+      syncStartSessionBtn();
       return;
     }
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      showError(setupError, "Resume must be a PDF file.");
+    if (company.length > 120 || role.length > 120) {
+      showError(setupError, "Company and role must be 120 characters or less.");
+      syncStartSessionBtn();
       return;
     }
-    if (file.size > MAX_RESUME_BYTES) {
-      showError(setupError, "Resume too large (max 5 MB).");
+    if (file) {
+      if (!file.name.toLowerCase().endsWith(".pdf")) {
+        showError(setupError, "Resume must be a .pdf file.");
+        return;
+      }
+      if (file.size <= 0) {
+        showError(setupError, "Please upload a valid non-empty PDF file.");
+        return;
+      }
+      if (file.size > MAX_RESUME_BYTES) {
+        showError(setupError, "Resume is too large (max 5 MB).");
+        return;
+      }
+    } else if (!hasSavedResume) {
+      showError(setupError, "Please upload your resume PDF (max 5 MB).");
+      syncStartSessionBtn();
       return;
     }
 
-    startBtn.disabled = true;
+    setupBusy = true;
+    syncStartSessionBtn();
     startBtn.textContent = "Starting...";
     setupError.style.display = "none";
 
@@ -4851,12 +5019,13 @@
       const form = new FormData();
       form.append("company_name", company);
       form.append("role", role);
-      form.append("resume", file);
+      if (file) form.append("resume", file);
 
       const res = await authFetch(`${API_BASE}/session`, { method: "POST", body: form });
       if (!res.ok) throw new Error(await readError(res, "Couldn't start session."));
 
       const data = await res.json();
+      hasSavedResume = true;
       threadId = data.thread_id;
       const title = `${role} @ ${company}`;
       localStorage.setItem(ACTIVE_THREAD_KEY, threadId);
@@ -4887,8 +5056,9 @@
       if (err instanceof AuthError) return;
       showError(setupError, err.message);
     } finally {
-      startBtn.disabled = false;
+      setupBusy = false;
       startBtn.textContent = setupMode === "interview" ? "Start 3D Mock Interview" : "Start session";
+      syncStartSessionBtn();
     }
   }
 
@@ -4904,8 +5074,9 @@
     companyInput.value = "";
     roleInput.value = "";
     resumeInput.value = "";
-    resumeLabel.textContent = "Upload text-based PDF (max 5 MB)";
-    resumeLabel.style.color = "var(--text-secondary)";
+    selectedResumeFile = null;
+    refreshResumeLabel();
+    syncStartSessionBtn();
     setupError.style.display = "none";
     topActions.style.display = "none";
     setDsaSplitOpen(false);
@@ -4974,6 +5145,7 @@
       inputEl.disabled = true;
       sendBtn.disabled = true;
       addMessage("ai", "Resume data deleted. This chat is now read-only.", { isSystem: true });
+      await loadSavedResumeStatus();
     } catch (err) {
       alert(err.message);
     }
@@ -5051,7 +5223,7 @@
         clearChatUI();
       }
       await loadSidebarSessions();
-      refreshPastInterviewsView(false);
+      await Promise.all([refreshPastInterviewsView(false), loadSavedResumeStatus()]);
       if (wasActive) {
         showView("setup");
       }
@@ -5656,7 +5828,7 @@
         userEmail = (me.email || "").toLowerCase();
         const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
         userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
-        await enterApp(targetView === "home" ? "home" : null);
+        await enterApp();
         return;
       }
 

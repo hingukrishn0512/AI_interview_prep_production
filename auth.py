@@ -705,7 +705,7 @@ async def google_oauth_callback(
     if not g_claims or not hmac.compare_digest(str(g_claims.get("nonce") or ""), str(pending.get("nonce") or "")):
         return _fail_redirect("verify_failed")
 
-    target_redir = RedirectResponse("/?view=home", status_code=302)
+    target_redir = RedirectResponse("/", status_code=302)
     try:
         result = await _complete_google_login(db, request, target_redir, g_claims)
     except ProgrammingError:

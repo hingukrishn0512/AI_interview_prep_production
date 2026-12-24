@@ -509,11 +509,53 @@ async def get_admin_users(
     return HTMLResponse(content=html)
 
 
+async def _find_latest_saved_resume(
+    db: AsyncSession, user_id: uuid.UUID
+) -> tuple[str | None, str | None]:
+    """Return (resume_text, session_title) from the user's latest session checkpoint that still has one."""
+    if not is_ready():
+        return None, None
+    rows = list(
+        await db.scalars(
+            select(ChatSession)
+            .where(ChatSession.user_id == user_id)
+            .order_by(ChatSession.created_at.desc())
+            .limit(10)
+        )
+    )
+    for row in rows:
+        try:
+            snapshot = await asyncio.to_thread(
+                compiled_graph.get_state,
+                {"configurable": {"thread_id": str(row.id)}},
+            )
+            txt = (snapshot.values or {}).get("resume_text") if snapshot else None
+            if isinstance(txt, str) and txt.strip():
+                return txt, row.title
+        except Exception:
+            continue
+    return None, None
+
+
+@app.get("/resume/saved")
+async def get_saved_resume_status(
+    user: dict = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Report whether this user already has a saved resume text available for reuse."""
+    uid = uuid.UUID(str(user["sub"]))
+    saved_text, source_title = await _find_latest_saved_resume(db, uid)
+    return {
+        "has_saved_resume": bool(saved_text),
+        "source_title": source_title,
+    }
+
+
 @app.post("/session", response_model=StartSessionResponse)
 async def start_session(
     company_name: str = Form(..., max_length=120),
     role: str = Form(..., max_length=120),
-    resume: UploadFile = File(...),
+    resume: UploadFile | None = File(default=None),
     user: dict = Depends(session_per_hour),
     db: AsyncSession = Depends(get_db),
 ):
@@ -531,55 +573,64 @@ async def start_session(
 
     await asyncio.to_thread(cleanup_old_sessions)
 
-    orig_name = (resume.filename or "").lower()
-    if orig_name and not orig_name.endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Resume must be a .pdf file.")
+    uid = uuid.UUID(str(user["sub"]))
+    data = b""
+    has_uploaded_file = resume is not None and bool((resume.filename or "").strip())
+    if has_uploaded_file and resume is not None:
+        orig_name = (resume.filename or "").lower()
+        if orig_name and not orig_name.endswith(".pdf"):
+            raise HTTPException(status_code=400, detail="Resume must be a .pdf file.")
 
-    # Read one byte past the limit, so oversized files are rejected without
-    # loading the whole thing into memory.
-    data = await resume.read(MAX_RESUME_BYTES + 1)
-    if len(data) > MAX_RESUME_BYTES:
-        raise HTTPException(status_code=413, detail="Resume is too large (max 5 MB).")
-    if not data.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="Please upload a valid PDF file.")
+        # Read one byte past the limit, so oversized files are rejected without
+        # loading the whole thing into memory.
+        data = await resume.read(MAX_RESUME_BYTES + 1)
+        if len(data) > MAX_RESUME_BYTES:
+            raise HTTPException(status_code=413, detail="Resume is too large (max 5 MB).")
+        if not data.startswith(b"%PDF-"):
+            raise HTTPException(status_code=400, detail="Please upload a valid PDF file.")
 
-    try:
-        pdf_reader = PdfReader(io.BytesIO(data))
-        if len(pdf_reader.pages) < 1 or len(pdf_reader.pages) > 25:
-            raise HTTPException(status_code=400, detail="Resume PDF must contain 1 to 25 pages.")
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=400, detail="Could not read PDF file. Please upload a valid PDF.")
+        try:
+            pdf_reader = PdfReader(io.BytesIO(data))
+            if len(pdf_reader.pages) < 1 or len(pdf_reader.pages) > 25:
+                raise HTTPException(status_code=400, detail="Resume PDF must contain 1 to 25 pages.")
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=400, detail="Could not read PDF file. Please upload a valid PDF.")
 
     thread_id = str(uuid.uuid4())
 
-    tmp_path = None
-    try:
-        # Always write with a server-generated UUID path (never client filename)
-        with tempfile.NamedTemporaryFile(prefix=f"{thread_id}_", suffix=".pdf", delete=False) as tmp:
-            tmp.write(data)
-            tmp_path = tmp.name
+    if has_uploaded_file:
+        tmp_path = None
+        try:
+            # Always write with a server-generated UUID path (never client filename)
+            with tempfile.NamedTemporaryFile(prefix=f"{thread_id}_", suffix=".pdf", delete=False) as tmp:
+                tmp.write(data)
+                tmp_path = tmp.name
 
-        # Extract the PDF text. The PDF file itself is temporary; the extracted
-        # text is saved in the LangGraph PostgreSQL checkpoint below.
-        resume_text = await asyncio.to_thread(pr.extract_resume_text, tmp_path)
-    except ValueError as e:
-        logger.error("Resume has no readable text: %s", e)
-        raise HTTPException(
-            status_code=400,
-            detail="Couldn't read text from that PDF. Make sure it isn't a scanned image.",
-        )
-    except Exception as e:
-        logger.exception("Resume processing failed: %s", e)
-        raise HTTPException(
-            status_code=500,
-            detail="Couldn't process your resume. Please try again.",
-        )
-    finally:
-        # The uploaded PDF itself is never kept on disk.
-        if tmp_path and os.path.exists(tmp_path):
-            os.remove(tmp_path)
+            # Extract the PDF text. The PDF file itself is temporary; the extracted
+            # text is saved in the LangGraph PostgreSQL checkpoint below.
+            resume_text = await asyncio.to_thread(pr.extract_resume_text, tmp_path)
+        except ValueError as e:
+            logger.error("Resume has no readable text: %s", e)
+            raise HTTPException(
+                status_code=400,
+                detail="Couldn't read text from that PDF. Make sure it isn't a scanned image.",
+            )
+        except Exception as e:
+            logger.exception("Resume processing failed: %s", e)
+            raise HTTPException(
+                status_code=500,
+                detail="Couldn't process your resume. Please try again.",
+            )
+        finally:
+            # The uploaded PDF itself is never kept on disk.
+            if tmp_path and os.path.exists(tmp_path):
+                os.remove(tmp_path)
+    else:
+        resume_text, _ = await _find_latest_saved_resume(db, uid)
+        if not resume_text:
+            raise HTTPException(status_code=400, detail="Please upload your resume PDF (max 5 MB).")
 
     try:
         # Seed the new thread's initial state without running any graph nodes.
