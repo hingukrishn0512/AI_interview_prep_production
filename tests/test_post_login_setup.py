@@ -140,37 +140,36 @@ def test_frontend_post_login_step3_markup():
 
 
 def test_render_production_redirect_origins_and_secure_cookies():
-    from fastapi import Response as _Resp
+    from fastapi import HTTPException as _HTTPException, Response as _Resp
     from starlette.requests import Request as _Req
 
     render_origin = "https://ai-interview-prep-production.onrender.com"
+    expected_redirect = f"{render_origin}/auth/google/callback"
+    fake_headers = [
+        (b"host", b"evil-host.attacker.test"),
+        (b"x-forwarded-host", b"evil-proxy.attacker.test"),
+        (b"x-forwarded-proto", b"http"),
+    ]
+    fake_req = _Req({"type": "http", "method": "GET", "scheme": "http", "path": "/auth/google/start", "headers": fake_headers})
+
+    # 1. Production with valid GOOGLE_REDIRECT_URI + ALLOWED_ORIGINS must ignore fake x-forwarded-host & Host
     with (
         patch.object(auth.settings, "environment", "production"),
         patch.object(auth.settings, "allowed_origins", render_origin + "/"),
-        patch.object(auth.settings, "google_redirect_uri", ""),
+        patch.object(auth.settings, "google_redirect_uri", expected_redirect),
     ):
         assert auth.settings.parsed_allowed_origins == [render_origin]
+        assert auth._google_redirect_uri(fake_req) == expected_redirect
+        assert auth._origin_for_neon(fake_req) == render_origin
+        assert main._is_trusted_origin(fake_req, render_origin) is True
+        assert main._is_trusted_origin(fake_req, "https://evil-proxy.attacker.test") is False
+        assert main._is_trusted_origin(fake_req, "https://evil-host.attacker.test") is False
 
-        scope = {
-            "type": "http",
-            "method": "GET",
-            "scheme": "http",
-            "path": "/auth/google/start",
-            "headers": [
-                (b"host", b"internal-container:10000"),
-                (b"x-forwarded-host", b"ai-interview-prep-production.onrender.com"),
-                (b"x-forwarded-proto", b"https"),
-            ],
-        }
-        req = _Req(scope)
-        assert auth._google_redirect_uri(req) == f"{render_origin}/auth/google/callback"
-        assert main._is_trusted_origin(req, render_origin) is True
-        assert main._is_trusted_origin(req, "https://evil.example.com") is False
-
+        # Cookies must still be Secure + HttpOnly + SameSite=lax in production even if proto header is http
         resp = _Resp()
         auth.set_auth_cookies(
             resp,
-            req,
+            fake_req,
             {"sub": str(uuid.uuid4()), "email": "render@example.com", "name": "Render"},
         )
         cookies = "\n".join(resp.headers.getlist("set-cookie"))
@@ -179,6 +178,67 @@ def test_render_production_redirect_origins_and_secure_cookies():
         assert "HttpOnly" in cookies
         assert "Secure" in cookies
         assert "SameSite=lax" in cookies
+
+        # Middleware blocks spoofed Host / X-Forwarded-Host origin in production
+        client = TestClient(main.app)
+        csrf = main.generate_csrf_token()
+        client.cookies.set(main.CSRF_COOKIE_NAME, csrf)
+        r_blocked = client.post(
+            "/auth/logout",
+            headers={
+                "Host": "evil-host.attacker.test",
+                "X-Forwarded-Host": "evil-proxy.attacker.test",
+                "Origin": "https://evil-proxy.attacker.test",
+                "X-CSRF-Token": csrf,
+            },
+        )
+        assert r_blocked.status_code == 403, r_blocked.text
+
+    # 2. Missing GOOGLE_REDIRECT_URI in production fails clearly (even with fake x-forwarded-host present)
+    with (
+        patch.object(auth.settings, "environment", "production"),
+        patch.object(auth.settings, "allowed_origins", render_origin),
+        patch.object(auth.settings, "google_client_id", "test-client-id"),
+        patch.object(auth.settings, "google_client_secret", "test-client-secret"),
+        patch.object(auth.settings, "google_redirect_uri", ""),
+    ):
+        try:
+            auth._google_redirect_uri(fake_req)
+            raise AssertionError("Expected HTTPException when GOOGLE_REDIRECT_URI is missing in production")
+        except _HTTPException as exc:
+            assert exc.status_code == 500
+            assert "GOOGLE_REDIRECT_URI" in exc.detail
+
+        client = TestClient(main.app)
+        r_start = client.get(
+            "/auth/google/start",
+            headers={"Host": "evil-host.attacker.test", "X-Forwarded-Host": "evil-proxy.attacker.test"},
+            follow_redirects=False,
+        )
+        assert r_start.status_code == 500
+        assert "GOOGLE_REDIRECT_URI" in r_start.json()["detail"]
+
+    # 3. Missing ALLOWED_ORIGINS in production fails clearly
+    with (
+        patch.object(auth.settings, "environment", "production"),
+        patch.object(auth.settings, "allowed_origins", ""),
+        patch.object(auth.settings, "google_redirect_uri", expected_redirect),
+    ):
+        for fn in (lambda: auth._origin_for_neon(fake_req), lambda: main._is_trusted_origin(fake_req, render_origin)):
+            try:
+                fn()
+                raise AssertionError("Expected HTTPException when ALLOWED_ORIGINS is missing in production")
+            except _HTTPException as exc:
+                assert exc.status_code == 500
+                assert "ALLOWED_ORIGINS" in exc.detail
+
+        client = TestClient(main.app)
+        r_post = client.post(
+            "/auth/logout",
+            headers={"Origin": "https://evil-proxy.attacker.test", "X-Forwarded-Host": "evil-proxy.attacker.test"},
+        )
+        assert r_post.status_code == 500
+        assert "ALLOWED_ORIGINS" in r_post.json()["detail"]
 
 
 if __name__ == "__main__":

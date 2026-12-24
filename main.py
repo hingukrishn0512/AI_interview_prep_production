@@ -127,6 +127,17 @@ _CSP_HEADER = (
 
 def _is_trusted_origin(request: Request, origin_header: str) -> bool:
     clean = origin_header.strip().rstrip("/")
+    if settings.is_production:
+        allowed = settings.parsed_allowed_origins
+        if not allowed:
+            raise HTTPException(
+                status_code=500,
+                detail="ALLOWED_ORIGINS must be configured in production.",
+            )
+        if not clean:
+            return False
+        return clean in allowed
+
     if not clean:
         return True
     host = (request.headers.get("host") or "").split(":")[0].lower()
@@ -138,10 +149,26 @@ def _is_trusted_origin(request: Request, origin_header: str) -> bool:
     return clean in settings.parsed_allowed_origins
 
 
+@app.on_event("startup")
+def _validate_production_config():
+    if settings.is_production:
+        missing = []
+        if not settings.parsed_allowed_origins:
+            missing.append("ALLOWED_ORIGINS")
+        if not settings.google_redirect_uri.strip():
+            missing.append("GOOGLE_REDIRECT_URI")
+        if missing:
+            raise RuntimeError(
+                f"Missing required production setting(s): {', '.join(missing)}"
+            )
+
+
 @app.middleware("http")
 async def security_and_csrf_middleware(request: Request, call_next):
     # Verify CSRF double-submit + Origin on state-changing cookie requests
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        if settings.is_production and not settings.parsed_allowed_origins:
+            return JSONResponse({"detail": "ALLOWED_ORIGINS must be configured in production."}, status_code=500)
         origin = request.headers.get("origin", "")
         if origin and not _is_trusted_origin(request, origin):
             return JSONResponse({"detail": "Cross-site origin blocked."}, status_code=403)

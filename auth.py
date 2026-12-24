@@ -87,18 +87,24 @@ async def is_jti_revoked(jti: str) -> bool:
     return False
 
 
-def _request_host(request: Request) -> str:
-    """Resolve effective host behind Render/reverse proxies."""
-    fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
-    return fwd_host or request.headers.get("host") or "localhost:8000"
-
-
 def _origin_for_neon(request: Request) -> str:
+    if settings.is_production:
+        allowed = settings.parsed_allowed_origins
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="ALLOWED_ORIGINS must be configured in production.",
+            )
+        origin = request.headers.get("origin", "").strip().rstrip("/")
+        if origin and origin in allowed:
+            return origin
+        return allowed[0]
     origin = request.headers.get("origin", "").strip()
     if origin:
         return origin
     scheme = "https" if is_https_request(request) else "http"
-    return f"{scheme}://{_request_host(request)}"
+    host = request.headers.get("host") or "localhost:8000"
+    return f"{scheme}://{host}"
 
 
 def set_auth_cookies(
@@ -537,10 +543,18 @@ async def signup_with_password(
 
 def _google_redirect_uri(request: Request) -> str:
     configured = settings.google_redirect_uri.strip()
+    if settings.is_production:
+        if not configured:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="GOOGLE_REDIRECT_URI must be configured in production.",
+            )
+        return configured
     if configured:
         return configured
     scheme = "https" if is_https_request(request) else "http"
-    return f"{scheme}://{_request_host(request)}/auth/google/callback"
+    host = request.headers.get("host") or "localhost:8000"
+    return f"{scheme}://{host}/auth/google/callback"
 
 
 def _set_oauth_cookie(response: Response, request: Request, state: str, nonce: str, verifier: str, redirect_uri: str) -> None:
