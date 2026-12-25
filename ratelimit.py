@@ -138,3 +138,22 @@ chat_per_day = rate_limit("chat_day", 150, 24 * 60 * 60, "You've reached today's
 session_per_hour = rate_limit("session_hour", 10, 60 * 60, "You've started too many sessions.")
 recording_per_hour = rate_limit("rec_hour", 20, 60 * 60, "Too many video uploads this hour.")
 tts_per_minute = rate_limit("tts_min", 30, 60, "Voice requests are too frequent.")
+
+
+async def global_ai_per_day() -> None:
+    """Enforce a site-wide daily AI budget cap across all users so free-tier keys don't silently burn out."""
+    limit = int(settings.global_ai_daily_limit or 0)
+    if limit <= 0:
+        return
+    window_seconds = 24 * 60 * 60
+    now = int(time.time())
+    key = f"rl:global:ai_day:{now // window_seconds}"
+    count = await _increment_window(key, window_seconds)
+    if count > limit:
+        retry_after = max(window_seconds - (now % window_seconds), 60)
+        logger.warning("global_ai_cap_reached limit=%s count=%s", limit, count)
+        raise HTTPException(
+            status_code=503,
+            detail="HireReady has reached today's shared AI usage limit. Please try again tomorrow.",
+            headers={"Retry-After": str(retry_after)},
+        )

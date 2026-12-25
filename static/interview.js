@@ -10,6 +10,7 @@ let activeAbortCtrl = null;
 let isFinishing = false;
 let isAvatarSpeaking = false;
 let pendingInterrupted = false;
+let pendingRetryAnswerForm = null;
 let autoInterruptEnabled = false;
 let recordVideoEnabled = false;
 let videoRecorder = null;
@@ -89,16 +90,28 @@ function showProctorWarning(msg, severity) {
   }, 4500);
 }
 
-function showInterviewError(msg) {
+function showInterviewError(msg, retryFn = null, retryLabel = "Retry answer") {
   const errEl = el("iv-error-banner");
   if (!errEl) return;
+  errEl.innerHTML = "";
   if (!msg) {
     errEl.style.display = "none";
-    errEl.textContent = "";
     return;
   }
-  errEl.textContent = msg;
-  errEl.style.display = "block";
+  const txt = document.createElement("span");
+  txt.textContent = msg;
+  txt.style.flex = "1";
+  errEl.appendChild(txt);
+  if (typeof retryFn === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "iv-retry-answer-btn";
+    btn.className = "btn-action-small primary";
+    btn.textContent = retryLabel;
+    btn.addEventListener("click", () => retryFn());
+    errEl.appendChild(btn);
+  }
+  errEl.style.display = "flex";
 }
 
 function updateCamTag(label, level = "ok") {
@@ -478,6 +491,12 @@ async function submitTextAnswer() {
 async function submitAnswerForm(form) {
   const myEpoch = interviewEpoch;
   const { authFetch, getApiBase } = bridge();
+  pendingRetryAnswerForm = null;
+  showInterviewError("");
+  setSpeakBtnMode("analyzing");
+  const sendTextBtn = el("iv-text-send-btn");
+  if (sendTextBtn) sendTextBtn.disabled = true;
+  setInterviewerStatus("Thinking...", "thinking");
   try {
     const res = await authFetch(`${getApiBase()}/interview/${encodeURIComponent(activeInterviewId)}/answer`, {
       method: "POST",
@@ -495,10 +514,14 @@ async function submitAnswerForm(form) {
       } catch (_) {
         if (rawText && rawText.length < 200) msg = rawText;
       }
-      throw new Error(msg);
+      const err = new Error(msg);
+      err.status = res.status;
+      err.canRetry = res.status >= 500 || res.status === 429;
+      throw err;
     }
     const data = await res.json();
     if (myEpoch !== interviewEpoch) return;
+    pendingRetryAnswerForm = null;
     renderTurnFeedback(data);
 
     el("iv-progress-pill").textContent = `Q${data.next_turn_index} / ${data.max_turns}`;
@@ -509,14 +532,24 @@ async function submitAnswerForm(form) {
     }
   } catch (err) {
     if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
-    showInterviewError(err.message);
+    const isAuthErr = /unauthorized/i.test(String(err?.message || ""));
+    if (!isAuthErr && (err?.canRetry !== false)) {
+      pendingRetryAnswerForm = form;
+      showInterviewError(err.message || "Connection error. Your answer is kept.", () => {
+        if (myEpoch === interviewEpoch && pendingRetryAnswerForm) {
+          submitAnswerForm(pendingRetryAnswerForm);
+        }
+      });
+    } else {
+      showInterviewError(err.message);
+    }
     setInterviewerStatus("Your turn — speak or clarify", "idle");
   } finally {
     if (myEpoch === interviewEpoch) {
       if (!isAvatarSpeaking && !isRecording) {
         setSpeakBtnMode("idle");
       }
-      el("iv-text-send-btn").disabled = false;
+      if (sendTextBtn) sendTextBtn.disabled = false;
     }
   }
 }
@@ -993,6 +1026,8 @@ async function cleanupMedia() {
   cancelAnimationFrame(micMeterRaf);
   micAnalyser = null;
   isRecording = false;
+  pendingRetryAnswerForm = null;
+  showInterviewError("");
   if (videoRecorder) {
     try {
       videoRecorder.onstop = null;
@@ -1204,7 +1239,7 @@ export async function startMockInterview(
   } catch (err) {
     if (myEpoch !== interviewEpoch || err?.name === "AbortError") return;
     await cleanupMedia();
-    alert("Could not start interview (ensure camera & mic permissions are granted): " + err.message);
+    alert("Could not start interview: " + (err?.message || "Please try again."));
     showView("chat");
   }
 }
@@ -1382,7 +1417,7 @@ async function loadAccountRecords() {
       `;
       return;
     }
-    if (statusEl) statusEl.textContent = `${items.length} saved recording(s)`;
+    if (statusEl) statusEl.textContent = `${items.length} saved recording(s) • Auto-deleted after 30 days`;
 
     items.forEach((item) => {
       const card = document.createElement("div");
@@ -1390,6 +1425,11 @@ async function loadAccountRecords() {
       const mb = (item.size_bytes / (1024 * 1024)).toFixed(2);
       const dur = item.duration_sec ? `${Math.round(item.duration_sec)}s` : "-";
       const dt = item.created_at ? new Date(item.created_at).toLocaleString() : "";
+      let expiryLabel = "";
+      if (item.expires_at) {
+        const daysLeft = Math.max(0, Math.ceil((new Date(item.expires_at).getTime() - Date.now()) / 86400000));
+        expiryLabel = daysLeft === 0 ? " • Deletes today" : ` • Deletes in ${daysLeft}d`;
+      }
       const scorecardBtnHtml = item.interview_id
         ? `<button type="button" class="btn-action-small primary rec-scorecard-btn">View scorecard</button>`
         : "";
@@ -1405,7 +1445,7 @@ async function loadAccountRecords() {
         <div class="rec-card-title">${escapeHtml(item.title)}</div>
         <div class="rec-card-meta">
           ${escapeHtml(item.interview_type.toUpperCase())} • ${escapeHtml((item.difficulty || "medium").toUpperCase())}<br>
-          Duration: ${dur} • Size: ${mb} MB<br>
+          Duration: ${dur} • Size: ${mb} MB${escapeHtml(expiryLabel)}<br>
           ${escapeHtml(dt)}
         </div>
         <div class="rec-card-actions">

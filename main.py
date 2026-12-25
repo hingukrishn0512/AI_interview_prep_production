@@ -28,7 +28,7 @@ from db.models import User, ChatSession, Message
 from db.session import get_db
 from interview_router import router as interview_router
 from logging_setup import setup_logging
-from ratelimit import chat_per_day, chat_per_minute, session_per_hour
+from ratelimit import chat_per_day, chat_per_minute, global_ai_per_day, session_per_hour
 from security import generate_csrf_token, is_https_request
 
 
@@ -306,6 +306,15 @@ def cleanup_old_sessions():
         # adjustment; verify the query separately before relying on cleanup.
         logger.warning("Automatic checkpoint cleanup skipped: %s", e)
 
+    try:
+        import recording_storage as rs
+
+        purged_recordings = rs.cleanup_expired_recordings_sync()
+        if purged_recordings:
+            logger.info("Cleaned up %d expired video recordings", purged_recordings)
+    except Exception as e:
+        logger.warning("Automatic recording retention cleanup skipped: %s", e)
+
 
 async def get_owned_session(db: AsyncSession, thread_id: str, user_sub: str) -> ChatSession:
     """Returns the session only if it belongs to this user (sub UUID), otherwise 404.
@@ -436,7 +445,7 @@ def privacy_page():
       <h2>2. Where your data is stored</h2>
       <ul>
         <li><strong>Render:</strong> Hosts the HireReady web server. Your requests, chats, and file uploads pass through Render.</li>
-        <li><strong>Neon PostgreSQL:</strong> Stores your account details, chats, extracted resume checkpoints, interview scores, browser focus events, and saved videos (videos are stored in Postgres, not on temporary server disk).</li>
+        <li><strong>Neon PostgreSQL:</strong> Stores your account details, chats, extracted resume checkpoints, interview scores, browser focus events, and optional saved video recordings (max 25 MB each).</li>
         <li><strong>Redis / server memory:</strong> Rate-limit counters and logged-out session IDs are kept temporarily in Redis (when configured on Render) or in server memory until their timer expires.</li>
         <li><strong>Database backups:</strong> Snapshots and backup branches in Neon can keep copies of deleted data until those backups expire or are removed.</li>
       </ul>
@@ -456,7 +465,8 @@ def privacy_page():
       <ul>
         <li><strong>Inactive AI checkpoints and resume text (7 days):</strong> When a chat has no activity for 7 days, HireReady automatically deletes its AI working checkpoint (which holds the extracted resume text for that chat). Past chat messages stay readable in History, but new AI replies in that chat are disabled.</li>
         <li><strong>Login cookies (<code>hr_session</code>):</strong> Expire after 7 days, or right away when you click <strong>Log out</strong>.</li>
-        <li><strong>Account, chats, scores, and saved videos:</strong> Kept in Neon PostgreSQL until you delete them (plus temporary retention in Neon database backups until those backups expire).</li>
+        <li><strong>Saved video recordings (30 days):</strong> Stored in Neon PostgreSQL and automatically deleted 30 days after recording (or sooner if you delete a video or delete your account). Because database space on our free tier is limited, download any video you want to keep before it expires.</li>
+        <li><strong>Account, chats, and scores:</strong> Kept in Neon PostgreSQL until you delete them (plus temporary retention in Neon database backups until those backups expire).</li>
       </ul>
 
       <h2>5. How you can delete your data</h2>
@@ -935,7 +945,7 @@ async def delete_session(
     return {"status": "ok"}
 
 
-@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(chat_per_day)])
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(global_ai_per_day), Depends(chat_per_day)])
 async def chat(
     payload: ChatRequest,
     user: dict = Depends(chat_per_minute),
@@ -987,7 +997,8 @@ async def chat(
         logger.error("Rate limit exhausted for thread %s: %s", payload.thread_id, e)
         raise HTTPException(
             status_code=503,
-            detail="The AI provider is rate-limiting requests right now. Please wait a few seconds and try again.",
+            detail="The AI provider is rate-limiting requests right now. Please wait a few seconds and click Retry.",
+            headers={"Retry-After": "15"},
         )
     except Exception as e:
         logger.exception("chat() failed for thread %s: %s", payload.thread_id, e)

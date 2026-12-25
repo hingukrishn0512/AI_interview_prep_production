@@ -957,6 +957,61 @@
     cursor: pointer;
   }
   #view-auth .btn-auth-cancel:hover { background: #F4F6FA; }
+  #view-auth .auth-field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #view-auth .auth-reset-info {
+    font-size: 14.5px;
+    color: #4A556B;
+    line-height: 1.45;
+    margin: 0;
+  }
+  #view-auth .auth-success-msg {
+    color: #067647;
+    background: #ECFDF3;
+    border: 1px solid #ABEFC6;
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 14.5px;
+    line-height: 1.4;
+    display: none;
+  }
+  .verify-email-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 9px 18px;
+    background: rgba(255, 200, 87, 0.1);
+    border-bottom: 1px solid rgba(255, 200, 87, 0.28);
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+  .verify-email-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .acct-verify-box {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .acct-verify-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
 
   .ed-note { margin: 0; font-size: 15px; color: #4A556B; }
   .ed-figure { margin: 0; background: #171A22; padding: 28px 32px; }
@@ -2064,6 +2119,10 @@
     color: #ffd5d5;
     font-size: 13px;
     box-shadow: var(--shadow-card);
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
   }
   .iv-briefing-card {
     display: none;
@@ -3000,6 +3059,14 @@
       </div>
     </header>
 
+    <div class="verify-email-banner" id="verify-email-banner" role="status" style="display:none;">
+      <span>Verify your email so you can reset your password anytime.</span>
+      <div class="verify-email-banner-actions">
+        <button type="button" class="btn-action-small primary" id="banner-verify-btn">Verify email</button>
+        <button type="button" class="btn-action-small" id="banner-verify-dismiss" aria-label="Dismiss email verification reminder">Later</button>
+      </div>
+    </div>
+
     <!-- View 1: Light Editorial Landing Page + Connected Sign-In -->
     <section class="view-panel" id="view-auth">
       <!-- 1. Header -->
@@ -3073,7 +3140,10 @@
             </div>
 
             <div class="auth-field">
-              <label for="auth-password">Password</label>
+              <div class="auth-field-row">
+                <label for="auth-password">Password</label>
+                <button type="button" class="btn-link-inline" id="auth-forgot-btn" style="font-size:14px;">Forgot password?</button>
+              </div>
               <div class="auth-input-wrapper">
                 <input id="auth-password" class="has-pw-toggle" type="password" placeholder="At least 8 characters" autocomplete="current-password">
                 <button type="button" class="btn-toggle-pw" id="auth-toggle-pw" aria-label="Show password">
@@ -3086,6 +3156,36 @@
             </div>
 
             <button type="button" class="btn-auth-submit" id="auth-submit">Log in</button>
+          </div>
+
+          <!-- Step 2a: Reset Password via 6-digit email code -->
+          <div class="auth-step" id="auth-step-reset" style="display:none;">
+            <div class="auth-email-pill">
+              <span id="auth-reset-email-label" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+              <button type="button" class="btn-link-inline" id="auth-reset-back-btn">Back</button>
+            </div>
+            <p class="auth-reset-info" id="auth-reset-info">If an account uses that email, we sent a 6-digit code.</p>
+            <div class="auth-field">
+              <div class="auth-field-row">
+                <label for="auth-reset-otp">6-digit code</label>
+                <button type="button" class="btn-link-inline" id="auth-reset-resend-btn" style="font-size:14px;">Resend code</button>
+              </div>
+              <input id="auth-reset-otp" type="text" inputmode="numeric" maxlength="12" placeholder="Enter code from email" autocomplete="one-time-code">
+            </div>
+            <div class="auth-field">
+              <label for="auth-reset-password">New password</label>
+              <div class="auth-input-wrapper">
+                <input id="auth-reset-password" class="has-pw-toggle" type="password" placeholder="At least 8 characters" autocomplete="new-password">
+                <button type="button" class="btn-toggle-pw" id="auth-reset-toggle-pw" aria-label="Show password">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="auth-success-msg" id="auth-reset-success" role="status"></div>
+            <button type="button" class="btn-auth-submit" id="auth-reset-submit">Reset password</button>
           </div>
 
           <!-- Step 2b: Confirm existing password when linking Google Sign-In -->
@@ -3385,7 +3485,7 @@
             <div class="iv-record-toggle-box" style="padding:10px 12px;">
               <div>
                 <div style="font-size:13px; font-weight:600; color:var(--text-primary);">Record Interview Video</div>
-                <div style="font-size:11.5px; color:var(--text-muted); margin-top:1px;">Save camera &amp; voice to Records.</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:1px;">Save camera &amp; voice to Records (max 25 MB, auto-deleted after 30 days).</div>
               </div>
               <button type="button" class="iv-record-toggle-btn" id="iv-brief-record-btn">Record: OFF</button>
             </div>
@@ -3397,7 +3497,7 @@
 
             <label class="iv-checkbox-row" style="align-items:flex-start;">
               <input type="checkbox" id="iv-consent-checkbox" style="margin-top:2px;">
-              <span>I agree to let HireReady use my camera and voice for practice (video saves only if Record is ON). <button type="button" id="iv-privacy-link" style="background:none; border:none; color:var(--accent); cursor:pointer; font-size:12px; padding:0; text-decoration:underline;">Privacy details</button></span>
+              <span>I agree to let HireReady use my camera and voice for practice (video saves only if Record is ON, and auto-deletes after 30 days). <button type="button" id="iv-privacy-link" style="background:none; border:none; color:var(--accent); cursor:pointer; font-size:12px; padding:0; text-decoration:underline;">Privacy details</button></span>
             </label>
 
             <div class="iv-brief-actions">
@@ -3545,7 +3645,7 @@
     </div>
     <div style="font-size:13.5px; color:var(--text-secondary); line-height:1.6; display:flex; flex-direction:column; gap:10px;">
       <p><strong style="color:var(--text-primary);">What we save:</strong> Your email, name, target company and role, extracted resume text, chat messages, interview scores, browser focus events, and (only when Record is ON) your saved video.</p>
-      <p><strong style="color:var(--text-primary);">Where it runs:</strong> Render hosts our server, Neon PostgreSQL stores your saved data and videos, and Redis (when configured) holds temporary rate limits.</p>
+      <p><strong style="color:var(--text-primary);">Where it runs:</strong> Render hosts our server, Neon PostgreSQL stores your saved data and videos (max 25 MB, auto-deleted after 30 days — download a copy if you want to keep one), and Redis (when configured) holds temporary rate limits.</p>
       <p><strong style="color:var(--text-primary);">Camera &amp; voice:</strong> Face checks run in your browser (loading MediaPipe and Three.js from jsDelivr/Google Cloud Storage). Video frames are never saved unless you switch Record ON. Voice answers go to Render and then Groq (Whisper).</p>
       <p><strong style="color:var(--text-primary);">AI services &amp; fonts:</strong> Prompts and resume text go to Groq; company searches go to Tavily; interviewer voice uses Edge-TTS; fonts load from Google Fonts.</p>
       <p><strong style="color:var(--text-primary);">Your control:</strong> Delete resumes, chats, recordings, or your whole account anytime. Read our full <a href="/privacy" style="color:var(--accent);">Privacy Policy</a> and <a href="/terms" style="color:var(--accent);">Terms</a>, or email <a href="mailto:solankikrishn965@gmail.com" style="color:var(--accent);">solankikrishn965@gmail.com</a>.</p>
@@ -3585,6 +3685,18 @@
           <div id="acct-profile-name" style="font-size:14.5px; font-weight:600; color:var(--text-primary);">Account</div>
           <div id="acct-profile-email" style="font-size:12.5px; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
         </div>
+      </div>
+
+      <div class="acct-verify-box" id="acct-verify-box">
+        <div class="acct-verify-top">
+          <span id="acct-verify-status" style="font-size:12.5px; color:var(--text-secondary);">Email status</span>
+          <button type="button" class="btn-action-small" id="acct-send-verify-btn" style="display:none;">Send code</button>
+        </div>
+        <div id="acct-verify-form" style="display:none; gap:8px; align-items:center;">
+          <input id="acct-verify-otp" type="text" inputmode="numeric" maxlength="12" placeholder="6-digit code" autocomplete="one-time-code" style="flex:1; min-width:0;">
+          <button type="button" class="btn-action-small primary" id="acct-confirm-verify-btn">Verify</button>
+        </div>
+        <div id="acct-verify-msg" style="font-size:12px; display:none;"></div>
       </div>
 
       <div class="auth-field">
@@ -3680,6 +3792,7 @@
 
   let userEmail = null;
   let userDisplayName = null;
+  let userEmailVerified = true;
   let threadId = null;
   let busy = false;
   let lastUserText = null;
@@ -3723,6 +3836,15 @@
   const acctNameInput = document.getElementById("acct-name-input");
   const acctNameSaveBtn = document.getElementById("acct-name-save-btn");
   const acctNameStatus = document.getElementById("acct-name-status");
+  const verifyEmailBanner = document.getElementById("verify-email-banner");
+  const bannerVerifyBtn = document.getElementById("banner-verify-btn");
+  const bannerVerifyDismiss = document.getElementById("banner-verify-dismiss");
+  const acctVerifyStatus = document.getElementById("acct-verify-status");
+  const acctSendVerifyBtn = document.getElementById("acct-send-verify-btn");
+  const acctVerifyForm = document.getElementById("acct-verify-form");
+  const acctVerifyOtp = document.getElementById("acct-verify-otp");
+  const acctConfirmVerifyBtn = document.getElementById("acct-confirm-verify-btn");
+  const acctVerifyMsg = document.getElementById("acct-verify-msg");
   const avatarFileInput = document.getElementById("avatar-file-input");
   const avatarResetBtn = document.getElementById("avatar-reset-btn");
   const avatarPresetsGrid = document.getElementById("avatar-presets-grid");
@@ -3787,7 +3909,18 @@
   const authName = document.getElementById("auth-name");
   const authEmail = document.getElementById("auth-email");
   const authPassword = document.getElementById("auth-password");
+  const authForgotBtn = document.getElementById("auth-forgot-btn");
   const authSubmit = document.getElementById("auth-submit");
+  const authStepReset = document.getElementById("auth-step-reset");
+  const authResetEmailLabel = document.getElementById("auth-reset-email-label");
+  const authResetBackBtn = document.getElementById("auth-reset-back-btn");
+  const authResetInfo = document.getElementById("auth-reset-info");
+  const authResetOtp = document.getElementById("auth-reset-otp");
+  const authResetResendBtn = document.getElementById("auth-reset-resend-btn");
+  const authResetPassword = document.getElementById("auth-reset-password");
+  const authResetTogglePw = document.getElementById("auth-reset-toggle-pw");
+  const authResetSuccess = document.getElementById("auth-reset-success");
+  const authResetSubmit = document.getElementById("auth-reset-submit");
   const authGoogleBtn = document.getElementById("auth-google-btn");
   const authGoogleSpinner = document.getElementById("auth-google-spinner");
   const authGoogleLabel = document.getElementById("auth-google-label");
@@ -3975,11 +4108,217 @@
   authSubmit.addEventListener("click", submitAuth);
   authName.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
   authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
-  authTogglePw?.addEventListener("click", () => {
-    const isHidden = authPassword.type === "password";
-    authPassword.type = isHidden ? "text" : "password";
-    authTogglePw.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+  function bindPasswordToggle(inputNode, toggleNode) {
+    toggleNode?.addEventListener("click", () => {
+      if (!inputNode) return;
+      const isHidden = inputNode.type === "password";
+      inputNode.type = isHidden ? "text" : "password";
+      toggleNode.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+    });
+  }
+  bindPasswordToggle(authPassword, authTogglePw);
+  bindPasswordToggle(authResetPassword, authResetTogglePw);
+
+  function syncEmailVerificationUI() {
+    const showBanner = Boolean(
+      userEmail &&
+      userEmailVerified === false &&
+      currentViewName !== "auth" &&
+      currentViewName !== "interview" &&
+      sessionStorage.getItem(`hr_verify_dismissed_${userEmail}`) !== "1"
+    );
+    if (verifyEmailBanner) verifyEmailBanner.style.display = showBanner ? "flex" : "none";
+
+    if (acctVerifyStatus && acctSendVerifyBtn) {
+      if (userEmailVerified !== false) {
+        acctVerifyStatus.textContent = "✓ Email verified";
+        acctVerifyStatus.style.color = "var(--success)";
+        acctSendVerifyBtn.style.display = "none";
+        if (acctVerifyForm) acctVerifyForm.style.display = "none";
+      } else {
+        acctVerifyStatus.textContent = "Email not verified yet";
+        acctVerifyStatus.style.color = "#FFC857";
+        acctSendVerifyBtn.style.display = "inline-flex";
+      }
+    }
+  }
+
+  function showAcctVerifyMsg(text, isErr = false) {
+    if (!acctVerifyMsg) return;
+    acctVerifyMsg.textContent = text;
+    acctVerifyMsg.style.color = isErr ? "var(--danger)" : "var(--success)";
+    acctVerifyMsg.style.display = "block";
+  }
+
+  async function sendVerifyEmailOtp() {
+    if (!acctSendVerifyBtn) return;
+    acctSendVerifyBtn.disabled = true;
+    acctSendVerifyBtn.textContent = "Sending...";
+    if (acctVerifyMsg) acctVerifyMsg.style.display = "none";
+    try {
+      const res = await authFetch(`${API_BASE}/auth/verify-email/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Could not send code.");
+      if (data.status === "already_verified") {
+        userEmailVerified = true;
+        syncEmailVerificationUI();
+        showAcctVerifyMsg("Email is already verified.", false);
+        return;
+      }
+      if (acctVerifyForm) acctVerifyForm.style.display = "flex";
+      acctSendVerifyBtn.textContent = "Resend code";
+      showAcctVerifyMsg(data.message || "We sent a 6-digit code to your email.", false);
+      acctVerifyOtp?.focus();
+    } catch (err) {
+      if (!(err instanceof AuthError)) showAcctVerifyMsg(err.message, true);
+      acctSendVerifyBtn.textContent = "Send code";
+    } finally {
+      acctSendVerifyBtn.disabled = false;
+    }
+  }
+
+  async function confirmVerifyEmailOtp() {
+    const otp = (acctVerifyOtp?.value || "").trim();
+    if (!otp) {
+      showAcctVerifyMsg("Enter the 6-digit code from your email.", true);
+      acctVerifyOtp?.focus();
+      return;
+    }
+    if (!acctConfirmVerifyBtn) return;
+    acctConfirmVerifyBtn.disabled = true;
+    acctConfirmVerifyBtn.textContent = "Checking...";
+    try {
+      const res = await authFetch(`${API_BASE}/auth/verify-email/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otp }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Could not verify email.");
+      userEmailVerified = true;
+      if (acctVerifyOtp) acctVerifyOtp.value = "";
+      syncEmailVerificationUI();
+      showAcctVerifyMsg("Email verified!", false);
+    } catch (err) {
+      if (!(err instanceof AuthError)) showAcctVerifyMsg(err.message, true);
+    } finally {
+      acctConfirmVerifyBtn.disabled = false;
+      acctConfirmVerifyBtn.textContent = "Verify";
+    }
+  }
+
+  bannerVerifyBtn?.addEventListener("click", () => {
+    openAccountModal("profile");
+    acctSendVerifyBtn?.focus();
   });
+  bannerVerifyDismiss?.addEventListener("click", () => {
+    if (userEmail) sessionStorage.setItem(`hr_verify_dismissed_${userEmail}`, "1");
+    if (verifyEmailBanner) verifyEmailBanner.style.display = "none";
+  });
+  acctSendVerifyBtn?.addEventListener("click", sendVerifyEmailOtp);
+  acctConfirmVerifyBtn?.addEventListener("click", confirmVerifyEmailOtp);
+  acctVerifyOtp?.addEventListener("keydown", (e) => { if (e.key === "Enter") confirmVerifyEmailOtp(); });
+
+  async function requestResetOtp(isResend = false) {
+    const email = (authEmail?.value || "").trim().toLowerCase();
+    if (!email) {
+      resetAuthToEmail(true);
+      return;
+    }
+    authError.style.display = "none";
+    if (authResetSuccess) authResetSuccess.style.display = "none";
+    if (authForgotBtn) authForgotBtn.disabled = true;
+    if (authResetResendBtn) authResetResendBtn.disabled = true;
+    try {
+      if (!getCookie("hr_csrf")) await ensureAuthConfig();
+      const res = await fetch(`${API_BASE}/auth/password-reset/request`, {
+        method: "POST",
+        credentials: fetchCredsMode(),
+        headers: buildRequestHeaders("POST", { "Content-Type": "application/json" }),
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Could not send reset code."));
+      if (authStepEmail) authStepEmail.style.display = "none";
+      if (authStepDetails) authStepDetails.style.display = "none";
+      if (authStepReset) authStepReset.style.display = "flex";
+      if (authResetEmailLabel) authResetEmailLabel.textContent = email;
+      if (authResetInfo) {
+        authResetInfo.textContent = isResend
+          ? "We sent a fresh 6-digit code. Check your inbox."
+          : "If an account uses that email, we sent a 6-digit code.";
+      }
+      authHeading.textContent = "Reset password";
+      authSubheading.textContent = "Enter your email code and new password.";
+      authResetOtp?.focus();
+    } catch (err) {
+      showError(authError, err.message);
+    } finally {
+      if (authForgotBtn) authForgotBtn.disabled = false;
+      if (authResetResendBtn) authResetResendBtn.disabled = false;
+    }
+  }
+
+  async function submitPasswordReset() {
+    const email = (authEmail?.value || "").trim().toLowerCase();
+    const otp = (authResetOtp?.value || "").trim();
+    const newPassword = authResetPassword?.value || "";
+    authError.style.display = "none";
+    if (authResetSuccess) authResetSuccess.style.display = "none";
+    if (!otp) {
+      showError(authError, "Enter the 6-digit code sent to your email.");
+      authResetOtp?.focus();
+      return;
+    }
+    if (newPassword.length < 8) {
+      showError(authError, "New password must be at least 8 characters.");
+      authResetPassword?.focus();
+      return;
+    }
+    if (authResetSubmit) {
+      authResetSubmit.disabled = true;
+      authResetSubmit.textContent = "Updating...";
+    }
+    try {
+      if (!getCookie("hr_csrf")) await ensureAuthConfig();
+      const res = await fetch(`${API_BASE}/auth/password-reset/confirm`, {
+        method: "POST",
+        credentials: fetchCredsMode(),
+        headers: buildRequestHeaders("POST", { "Content-Type": "application/json" }),
+        body: JSON.stringify({ email, otp, new_password: newPassword }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Could not reset password."));
+      if (authResetOtp) authResetOtp.value = "";
+      if (authResetPassword) authResetPassword.value = "";
+      if (authResetSuccess) {
+        authResetSuccess.textContent = "Password updated. You can log in now.";
+        authResetSuccess.style.display = "block";
+      }
+      setTimeout(() => {
+        if (authStepReset && authStepReset.style.display !== "none") {
+          setAuthMode("login");
+          authPassword.value = "";
+          authPassword?.focus();
+        }
+      }, 1200);
+    } catch (err) {
+      showError(authError, err.message);
+    } finally {
+      if (authResetSubmit) {
+        authResetSubmit.disabled = false;
+        authResetSubmit.textContent = "Reset password";
+      }
+    }
+  }
+
+  authForgotBtn?.addEventListener("click", () => requestResetOtp(false));
+  authResetBackBtn?.addEventListener("click", () => setAuthMode("login"));
+  authResetResendBtn?.addEventListener("click", () => requestResetOtp(true));
+  authResetSubmit?.addEventListener("click", submitPasswordReset);
+  authResetPassword?.addEventListener("keydown", (e) => { if (e.key === "Enter") submitPasswordReset(); });
 
   // Setup form: resume status, drag-and-drop, and live backend-matched validation
   function refreshResumeLabel() {
@@ -4152,6 +4491,9 @@
       acctNameInput.value = userDisplayName || (userEmail ? userEmail.split("@")[0] : "");
     }
     if (acctNameStatus) acctNameStatus.style.display = "none";
+    if (acctVerifyMsg) acctVerifyMsg.style.display = "none";
+    if (acctVerifyOtp) acctVerifyOtp.value = "";
+    syncEmailVerificationUI();
     const prefs = loadUserPrefs();
     prefDefaultMode.value = prefs.mode || "chat";
     prefDefaultFocus.value = prefs.focus || "mixed";
@@ -4356,6 +4698,7 @@
     const canRenameTitle = view === "chat" && Boolean(threadId);
     topSessionWrap.classList.toggle("clickable", canRenameTitle);
     topSessionWrap.title = canRenameTitle ? "Click to rename chat" : "";
+    syncEmailVerificationUI();
   }
 
   function getCookie(name) {
@@ -4441,6 +4784,7 @@
       const data = await res.json();
       const me = data?.user || {};
       userEmail = (me.email || "").toLowerCase();
+      userEmailVerified = me.emailVerified !== false;
       const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
       userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
       closeGoogleLinkPrompt();
@@ -4531,10 +4875,18 @@
     clearInlineEmailError();
     if (authStepEmail) authStepEmail.style.display = "flex";
     if (authStepDetails) authStepDetails.style.display = "none";
+    if (authStepReset) authStepReset.style.display = "none";
     if (authNameField) authNameField.style.display = "none";
     authPassword.value = "";
     authPassword.type = "password";
     authTogglePw?.setAttribute("aria-label", "Show password");
+    if (authResetOtp) authResetOtp.value = "";
+    if (authResetPassword) {
+      authResetPassword.value = "";
+      authResetPassword.type = "password";
+    }
+    authResetTogglePw?.setAttribute("aria-label", "Show password");
+    if (authResetSuccess) authResetSuccess.style.display = "none";
     authHeading.textContent = "HireReady";
     authSubheading.textContent = "Start practising for free.";
     const hdr = document.getElementById("auth-step-header");
@@ -4547,7 +4899,10 @@
     authMode = mode;
     const isReg = authMode === "register";
     if (authStepEmail) authStepEmail.style.display = "none";
+    if (authStepReset) authStepReset.style.display = "none";
     if (authStepDetails) authStepDetails.style.display = "flex";
+    if (authForgotBtn) authForgotBtn.style.display = isReg ? "none" : "inline";
+    if (authResetSuccess) authResetSuccess.style.display = "none";
     const hdr = document.getElementById("auth-step-header");
     if (hdr) hdr.style.display = "block";
     if (authSelectedEmail) authSelectedEmail.textContent = authEmail.value.trim().toLowerCase();
@@ -4643,6 +4998,7 @@
       const data = await res.json();
       const me = data?.user || {};
       userEmail = (me.email || email).toLowerCase();
+      userEmailVerified = me.emailVerified !== false;
       const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
       userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
       authPassword.value = "";
@@ -4991,6 +5347,7 @@
   function forceLogin(msg) {
     userEmail = null;
     userDisplayName = null;
+    userEmailVerified = true;
     hasSavedResume = false;
     selectedResumeFile = null;
     setupBusy = false;
@@ -5715,7 +6072,13 @@
     }
 
     let actionsHtml = "";
-    if (role === "ai" && !opts.isError && !opts.isSystem) {
+    if (role === "ai" && opts.isError && lastUserText) {
+      actionsHtml = `
+        <div class="msg-actions">
+          <button type="button" class="msg-action-btn retry-btn">Retry</button>
+        </div>
+      `;
+    } else if (role === "ai" && !opts.isError && !opts.isSystem) {
       actionsHtml = `
         <div class="msg-actions">
           <button class="msg-action-btn copy-btn">
@@ -5808,6 +6171,15 @@
       openEditorBtn.addEventListener("click", () => {
         setDsaSplitOpen(true);
         dsaCodeEditor?.focus();
+      });
+    }
+
+    const retryBtn = row.querySelector(".retry-btn");
+    if (retryBtn && lastUserText) {
+      const retryPayload = lastUserText;
+      retryBtn.addEventListener("click", () => {
+        row.remove();
+        sendMessage(retryPayload, true);
       });
     }
 
@@ -6012,6 +6384,7 @@
       if (meResult.status === "fulfilled" && meResult.value.ok) {
         const me = await meResult.value.json();
         userEmail = (me.email || "").toLowerCase();
+        userEmailVerified = me.emailVerified !== false;
         const savedName = (localStorage.getItem(`coach_name_${userEmail}`) || "").trim();
         userDisplayName = savedName || (me.name || "").trim() || (userEmail ? userEmail.split("@")[0] : "Account");
         await enterApp();

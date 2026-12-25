@@ -241,6 +241,23 @@ async def _neon_auth_flow(path: str, origin: str, json_body: dict) -> tuple[http
         return res, neon_tok or None, jwt_tok, cookies_dict
 
 
+async def _post_neon_auth_json(
+    path: str,
+    origin: str,
+    json_body: dict,
+    neon_token: str = "",
+    neon_cookies: dict[str, str] | None = None,
+) -> tuple[httpx.Response, dict[str, str]]:
+    """Send a JSON POST to Neon Auth and return (response, response cookies)."""
+    base = settings.neon_auth_base_url
+    headers = {"Content-Type": "application/json", "Origin": origin}
+    if neon_token:
+        headers["Authorization"] = f"Bearer {neon_token}"
+    async with httpx.AsyncClient(timeout=15.0, cookies=neon_cookies or {}) as client:
+        res = await client.post(f"{base}{path}", headers=headers, json=json_body)
+        return res, {k: v for k, v in client.cookies.items()}
+
+
 async def current_user(
     request: Request,
     response: Response,
@@ -356,6 +373,25 @@ class CheckEmailIn(BaseModel):
     email: EmailStr
 
 
+class PasswordResetRequestIn(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetVerifyIn(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=4, max_length=12)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=4, max_length=12)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class EmailVerifyConfirmIn(BaseModel):
+    otp: str = Field(..., min_length=4, max_length=12)
+
+
 async def _has_neon_password_account(db: AsyncSession, email: str) -> str | None:
     """Return Neon Auth user ID if email already owns a password credential account."""
     try:
@@ -397,6 +433,18 @@ def _extract_neon_error(res: httpx.Response, fallback: str) -> str:
     except Exception:
         pass
     return fallback
+
+
+def _friendly_otp_error(res: httpx.Response, fallback: str) -> str:
+    msg = _extract_neon_error(res, fallback)
+    low = msg.lower()
+    if "too many" in low or "rate limit" in low:
+        return "Too many attempts. Ask for a new code and try again."
+    if "otp" in low or "expired" in low or "invalid code" in low or "invalid verification" in low:
+        return "That code is wrong or expired. Ask for a new code and try again."
+    if "password" in low and ("short" in low or "8" in low or "min" in low):
+        return "Password must be at least 8 characters."
+    return msg
 
 
 from ratelimit import auth_per_hour, auth_per_minute
@@ -936,3 +984,203 @@ async def me(
             await ensure_user_record(db, user)
     _ensure_csrf_cookie(response, request)
     return _safe_user_dict(user)
+
+
+@router.post("/password-reset/request")
+async def request_password_reset_otp(
+    body: PasswordResetRequestIn,
+    request: Request,
+    _rl_min: None = Depends(auth_per_minute),
+    _rl_hr: None = Depends(auth_per_hour),
+):
+    """Request a 6-digit password reset code via Neon Auth (generic response avoids email enumeration)."""
+    email = str(body.email).strip().lower()
+    origin = _origin_for_neon(request)
+    try:
+        res, _ = await _post_neon_auth_json("/email-otp/request-password-reset", origin, {"email": email})
+        if res.status_code == 404:
+            res, _ = await _post_neon_auth_json("/forget-password/email-otp", origin, {"email": email})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password reset service is unavailable right now.")
+
+    if res.status_code == 429:
+        raise HTTPException(status_code=429, detail="Too many reset requests. Please wait a minute.")
+    if res.status_code >= 500:
+        raise HTTPException(status_code=503, detail="Password reset service is unavailable right now.")
+
+    return {
+        "status": "ok",
+        "message": "If an account uses that email, we sent a 6-digit reset code.",
+    }
+
+
+@router.post("/password-reset/verify")
+async def verify_password_reset_otp(
+    body: PasswordResetVerifyIn,
+    request: Request,
+    _rl_min: None = Depends(auth_per_minute),
+    _rl_hr: None = Depends(auth_per_hour),
+):
+    """Check whether a password-reset OTP is valid before submitting a new password."""
+    email = str(body.email).strip().lower()
+    otp = body.otp.strip()
+    origin = _origin_for_neon(request)
+    try:
+        res, _ = await _post_neon_auth_json(
+            "/email-otp/check-verification-otp",
+            origin,
+            {"email": email, "type": "forget-password", "otp": otp},
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password reset service is unavailable right now.")
+
+    if res.status_code >= 500:
+        raise HTTPException(status_code=503, detail="Password reset service is unavailable right now.")
+    if res.status_code >= 400:
+        raise HTTPException(status_code=400, detail=_friendly_otp_error(res, "That code is wrong or expired."))
+    return {"valid": True}
+
+
+@router.post("/password-reset/confirm")
+async def confirm_password_reset_otp(
+    body: PasswordResetConfirmIn,
+    request: Request,
+    _rl_min: None = Depends(auth_per_minute),
+    _rl_hr: None = Depends(auth_per_hour),
+    db: AsyncSession = Depends(get_db),
+):
+    """Reset the user's Neon Auth password with a verified 6-digit OTP."""
+    email = str(body.email).strip().lower()
+    otp = body.otp.strip()
+    origin = _origin_for_neon(request)
+    try:
+        res, _ = await _post_neon_auth_json(
+            "/email-otp/reset-password",
+            origin,
+            {"email": email, "otp": otp, "password": body.new_password},
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password reset service is unavailable right now.")
+
+    if res.status_code >= 500:
+        raise HTTPException(status_code=503, detail="Password reset service is unavailable right now.")
+    if res.status_code >= 400:
+        raise HTTPException(
+            status_code=400,
+            detail=_friendly_otp_error(res, "Could not reset password. Check the code and try again."),
+        )
+
+    # Clear any legacy local password hash so old credentials cannot be used for Google linking.
+    user_row = await db.scalar(select(User).where(func.lower(User.email) == email))
+    if user_row is not None and user_row.password_hash is not None:
+        user_row.password_hash = None
+        await db.commit()
+
+    return {"status": "ok", "message": "Password updated. You can log in now."}
+
+
+@router.post("/verify-email/send")
+async def send_email_verification_otp(
+    request: Request,
+    user: dict = Depends(current_user),
+    _rl_min: None = Depends(auth_per_minute),
+    _rl_hr: None = Depends(auth_per_hour),
+):
+    """Send a 6-digit email verification code for the signed-in user (non-blocking)."""
+    if user.get("emailVerified"):
+        return {"status": "already_verified", "message": "Your email is already verified."}
+
+    email = str(user.get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="No email address is linked to this account.")
+
+    origin = _origin_for_neon(request)
+    try:
+        res, _ = await _post_neon_auth_json(
+            "/email-otp/send-verification-otp",
+            origin,
+            {"email": email, "type": "email-verification"},
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Verification service is unavailable right now.")
+
+    if res.status_code >= 500:
+        raise HTTPException(status_code=503, detail="Verification service is unavailable right now.")
+    if res.status_code >= 400:
+        raise HTTPException(
+            status_code=400,
+            detail=_friendly_otp_error(res, "Could not send verification code right now."),
+        )
+    return {
+        "status": "sent",
+        "email": email,
+        "message": f"We sent a 6-digit code to {email}.",
+    }
+
+
+@router.post("/verify-email/confirm")
+async def confirm_email_verification_otp(
+    body: EmailVerifyConfirmIn,
+    request: Request,
+    response: Response,
+    user: dict = Depends(current_user),
+    _rl_min: None = Depends(auth_per_minute),
+):
+    """Confirm email verification OTP and refresh the HttpOnly session JWT."""
+    if user.get("emailVerified"):
+        return {"status": "verified", "user": _safe_user_dict(user)}
+
+    email = str(user.get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="No email address is linked to this account.")
+
+    cookie_val = request.cookies.get(SESSION_COOKIE_NAME)
+    payload = verify_session_payload(cookie_val) if cookie_val else None
+    neon_tok = (payload or {}).get("neon_token") or ""
+    neon_cookies = dict((payload or {}).get("neon_cookies") or {})
+    origin = _origin_for_neon(request)
+
+    try:
+        res, resp_cookies = await _post_neon_auth_json(
+            "/email-otp/verify-email",
+            origin,
+            {"email": email, "otp": body.otp.strip()},
+            neon_token=neon_tok,
+            neon_cookies=neon_cookies,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Verification service is unavailable right now.")
+
+    if res.status_code >= 500:
+        raise HTTPException(status_code=503, detail="Verification service is unavailable right now.")
+    if res.status_code >= 400:
+        raise HTTPException(
+            status_code=400,
+            detail=_friendly_otp_error(res, "That code is wrong or expired. Ask for a new one."),
+        )
+
+    merged_cookies = {**neon_cookies, **resp_cookies}
+    new_jwt = res.headers.get("set-auth-jwt")
+    if not new_jwt and (neon_tok or merged_cookies):
+        try:
+            new_jwt = await _fetch_neon_jwt(neon_tok, origin, merged_cookies)
+        except Exception:
+            new_jwt = None
+    new_claims = await asyncio.to_thread(verify_neon_jwt, new_jwt) if new_jwt else None
+
+    if payload is not None and (new_claims or resp_cookies):
+        updated = {
+            "jti": payload.get("jti") or uuid.uuid4().hex,
+            "sub": str((new_claims or user)["sub"]),
+            "email": (new_claims or user).get("email"),
+            "name": (new_claims or user).get("name"),
+            "neon_token": neon_tok,
+            "neon_cookies": merged_cookies,
+            "jwt": new_jwt or payload.get("jwt"),
+            "exp": payload.get("exp"),
+        }
+        set_auth_cookies(response, request, updated)
+
+    verified_claims = dict(new_claims or user)
+    verified_claims["emailVerified"] = True
+    return {"status": "verified", "user": _safe_user_dict(verified_claims)}

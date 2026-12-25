@@ -5,15 +5,16 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 import interview_engine as ie
+import recording_storage as rs
 from auth import current_user
 from db.models import ChatSession, InterviewRecording, InterviewTurn, MockInterview, ProctorEvent
 from db.session import get_db
-from ratelimit import chat_per_day, chat_per_minute, recording_per_hour, tts_per_minute
+from ratelimit import chat_per_day, chat_per_minute, global_ai_per_day, recording_per_hour, tts_per_minute
 
 logger = logging.getLogger("interview_coach.interview_api")
 
@@ -248,7 +249,7 @@ async def _finalize_interview(
     return _serialize_report(reloaded)
 
 
-@router.post("/interview/start", dependencies=[Depends(chat_per_day)])
+@router.post("/interview/start", dependencies=[Depends(global_ai_per_day), Depends(chat_per_day)])
 async def start_interview(
     body: StartInterviewIn,
     user: dict = Depends(chat_per_minute),
@@ -292,6 +293,13 @@ async def start_interview(
         projects, audio_b64 = await asyncio.gather(
             asyncio.to_thread(ie.extract_resume_projects, resume_text),
             ie.synthesize_speech_b64(opening_q, timeout_sec=6.0),
+        )
+    except ie.ProviderRateLimitError as e:
+        logger.warning("Interview start rate-limited: %s", e)
+        raise HTTPException(
+            status_code=503,
+            detail="The AI service is busy right now. Wait a few seconds and try starting again.",
+            headers={"Retry-After": "15"},
         )
     except Exception as e:
         logger.error("Failed to generate opening interview question: %s", e)
@@ -357,7 +365,7 @@ async def tts_audio(
     return Response(content=mp3_bytes, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
-@router.post("/interview/{interview_id}/answer", dependencies=[Depends(chat_per_day)])
+@router.post("/interview/{interview_id}/answer", dependencies=[Depends(global_ai_per_day), Depends(chat_per_day)])
 async def submit_interview_answer(
     interview_id: str,
     audio: UploadFile | None = File(None),
@@ -410,12 +418,20 @@ async def submit_interview_answer(
                 transcript = stt["text"]
             segments = stt["segments"]
             whisper_duration = stt["duration"]
+        except ie.ProviderRateLimitError as e:
+            logger.warning("Whisper rate-limited for interview %s: %s", interview_id, e)
+            if not transcript:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Speech service is busy right now. Your answer is kept — wait a few seconds and click Retry.",
+                    headers={"Retry-After": "15"},
+                )
         except Exception as e:
             logger.error("Whisper transcription failed (size=%d, filename=%s): %s", len(audio_bytes), filename, e)
             if not transcript:
                 raise HTTPException(
                     status_code=503,
-                    detail="Speech transcription failed. Please speak clearly for at least 1-2 seconds or type your answer.",
+                    detail="Speech transcription failed. Please click Retry or type your answer.",
                 )
 
     if not transcript:
@@ -446,9 +462,16 @@ async def submit_interview_answer(
             difficulty,
             was_interrupted,
         )
+    except ie.ProviderRateLimitError as e:
+        logger.warning("Interview evaluation rate-limited for %s: %s", interview_id, e)
+        raise HTTPException(
+            status_code=503,
+            detail="The AI service is busy right now. Your answer is kept — wait a few seconds and click Retry.",
+            headers={"Retry-After": "15"},
+        )
     except Exception as e:
         logger.exception("Interview evaluation failed for %s: %s", interview_id, e)
-        raise HTTPException(status_code=503, detail="AI interviewer could not evaluate right now. Please try again.")
+        raise HTTPException(status_code=503, detail="AI interviewer could not evaluate right now. Click Retry to resend.")
 
     try:
         interview_row = await db.get(MockInterview, interview_uuid)
@@ -638,9 +661,13 @@ async def upload_interview_recording(
     raw_mime = (video.content_type or "video/webm").split(";")[0].strip().lower()
     mime_type = raw_mime if raw_mime in ("video/webm", "video/mp4") else "video/webm"
     title = interview.session.title if interview.session else "Mock Interview Recording"
+    uid = uuid.UUID(str(user["sub"]))
+    rec_id = uuid.uuid4()
+    expires_at = rs.compute_recording_expiry()
 
     rec = InterviewRecording(
-        user_id=uuid.UUID(str(user["sub"])),
+        id=rec_id,
+        user_id=uid,
         session_id=interview.session_id,
         interview_id=interview.id,
         title=title[:200],
@@ -650,6 +677,7 @@ async def upload_interview_recording(
         size_bytes=len(data),
         mime_type=mime_type,
         video_data=data,
+        expires_at=expires_at,
     )
     db.add(rec)
     await db.commit()
@@ -664,6 +692,7 @@ async def upload_interview_recording(
         "duration_sec": rec.duration_sec,
         "size_bytes": rec.size_bytes,
         "mime_type": rec.mime_type,
+        "expires_at": rec.expires_at,
         "created_at": rec.created_at,
     }
 
@@ -673,7 +702,13 @@ async def list_account_recordings(
     user: dict = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    try:
+        await rs.cleanup_expired_recordings_async(db)
+    except Exception as exc:
+        logger.warning("Expired recording cleanup skipped during list: %s", exc)
+
     uid = uuid.UUID(str(user["sub"]))
+    now = datetime.now(timezone.utc)
     stmt = (
         select(
             InterviewRecording.id,
@@ -685,9 +720,13 @@ async def list_account_recordings(
             InterviewRecording.duration_sec,
             InterviewRecording.size_bytes,
             InterviewRecording.mime_type,
+            InterviewRecording.expires_at,
             InterviewRecording.created_at,
         )
-        .where(InterviewRecording.user_id == uid)
+        .where(
+            InterviewRecording.user_id == uid,
+            or_(InterviewRecording.expires_at.is_(None), InterviewRecording.expires_at > now),
+        )
         .order_by(InterviewRecording.created_at.desc())
         .limit(50)
     )
@@ -703,6 +742,7 @@ async def list_account_recordings(
             "duration_sec": r.duration_sec,
             "size_bytes": r.size_bytes,
             "mime_type": r.mime_type,
+            "expires_at": r.expires_at or rs.compute_recording_expiry(r.created_at),
             "created_at": r.created_at,
         }
         for r in rows
@@ -728,17 +768,26 @@ async def stream_recording_video(
     if not rec:
         raise HTTPException(status_code=404, detail="Recording not found.")
 
-    data = rec.video_data
-    total = len(data)
-    range_header = request.headers.get("range")
+    if rec.expires_at:
+        exp = rec.expires_at if rec.expires_at.tzinfo else rec.expires_at.replace(tzinfo=timezone.utc)
+        if exp <= datetime.now(timezone.utc):
+            raise HTTPException(status_code=404, detail="This recording expired after 30 days.")
+
+    ext = "mp4" if rec.mime_type == "video/mp4" else "webm"
     headers = {
         "Accept-Ranges": "bytes",
         "Cache-Control": "private, max-age=3600",
-        "Content-Disposition": f'inline; filename="interview-{recording_id}.webm"',
+        "Content-Disposition": f'inline; filename="interview-{recording_id}.{ext}"',
     }
+    range_header = request.headers.get("range")
+    req_range = range_header if (range_header and range_header.startswith("bytes=")) else None
 
-    if range_header and range_header.startswith("bytes="):
-        spec = range_header[6:].split(",")[0].strip()
+    data = rec.video_data or b""
+    if not data:
+        raise HTTPException(status_code=404, detail="Recording video is no longer available.")
+    total = len(data)
+    if req_range:
+        spec = req_range[6:].split(",")[0].strip()
         start_str, _, end_str = spec.partition("-")
         try:
             start = int(start_str) if start_str else 0

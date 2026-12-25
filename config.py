@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = ""
+    global_ai_daily_limit: int = 1500
+    recording_retention_days: int = 30
 
     @property
     def is_production(self) -> bool:

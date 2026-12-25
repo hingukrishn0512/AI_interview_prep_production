@@ -769,12 +769,17 @@ def company_reasearch_node(state: state) -> dict:
     role = state['role']
 
     search_query = f"{company_name} {role} interview process culture recent news"
+    search_notice = ""
     try:
         search_results = search_tool.invoke(search_query)
     except Exception as e:
-        # A failed search shouldn't take down the whole request; the prompt
-        # below tells the model to say honestly when results are missing.
+        # A failed search shouldn't take down the whole request; tell the user plainly.
         logger.error("Tavily search failed: %s", e)
+        err_low = str(e).lower()
+        if any(k in err_low for k in ("429", "rate limit", "quota", "credit", "limit")):
+            search_notice = "*(Live web search hit its free limit right now, so recent news could not be fetched. Try again shortly.)*\n\n"
+        else:
+            search_notice = "*(Live web search is temporarily unavailable right now, so no web results were fetched.)*\n\n"
         search_results = "(the web search failed, so no results are available)"
 
     prompt = f"""You are a career coach helping a candidate prepare for an interview at
@@ -807,7 +812,7 @@ search results:
 {search_results}
 """
     response = safe_llm_invoke(prompt)
-    final_result = response.content.strip()
+    final_result = search_notice + response.content.strip()
     return {
         "final_result": final_result,
         "messages": [("ai", final_result)],
