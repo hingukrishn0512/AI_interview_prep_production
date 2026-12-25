@@ -21,3 +21,5 @@ services:
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+      - key: APP_SECRET_KEY
+        generateValue: true

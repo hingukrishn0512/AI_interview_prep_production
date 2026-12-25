@@ -7020,7 +7020,13 @@
     }
 
     const bootCtrl = new AbortController();
-    const bootTimer = setTimeout(() => bootCtrl.abort(), 6500);
+    const bootTimer = setTimeout(() => bootCtrl.abort(), 45000);
+    const bootWakeTimer = setTimeout(() => {
+      const bootText = document.querySelector("#auth-boot-loader .auth-boot-text");
+      if (bootText && document.body.classList.contains("auth-checking")) {
+        bootText.textContent = "Waking server & checking your session...";
+      }
+    }, 4000);
     try {
       const [, meResult] = await Promise.allSettled([
         ensureAuthConfig(),
@@ -7065,6 +7071,7 @@
       );
     } finally {
       clearTimeout(bootTimer);
+      clearTimeout(bootWakeTimer);
     }
   })();
   window.CoachBridge = {
