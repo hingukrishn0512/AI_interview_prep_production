@@ -23,7 +23,7 @@ router = APIRouter(tags=["interview"])
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB (~several minutes of webm/opus speech)
 MAX_RECORDING_BYTES = 25 * 1024 * 1024  # 25 MB max video recording per session
 DEFAULT_MAX_TURNS = 7
-SEVERITY_PENALTY = {"low": 3, "medium": 5, "high": 10}
+SEVERITY_PENALTY = {"low": 2, "medium": 4, "high": 6}
 _PROJECTS_CACHE: dict[str, list[str]] = {}
 _AVOID_CACHE: dict[str, list[str]] = {}
 
@@ -57,7 +57,10 @@ def _get_cached_projects(interview_id: str, resume_text: str) -> list[str]:
 
 class StartInterviewIn(BaseModel):
     session_id: str
-    interview_type: str = Field(default="mixed", pattern="^(mixed|technical|behavioral)$")
+    interview_type: str = Field(
+        default="mixed",
+        pattern="^(mixed|technical|behavioral|system_design|ml_genai|sql)$",
+    )
     difficulty: str = Field(default="medium", pattern="^(easy|medium|hard)$")
 
 
@@ -83,12 +86,13 @@ def _parse_company_role_from_title(title: str) -> tuple[str, str]:
     return "Target Company", (title or "Software Engineer").strip()
 
 
-async def _load_session_context(session_row: ChatSession) -> tuple[str, str, str]:
-    """Pull company_name, role, resume_text from LangGraph checkpoint, falling back to session title."""
+async def _load_session_context(session_row: ChatSession) -> tuple[str, str, str, str]:
+    """Pull company_name, role, resume_text, and job_description from LangGraph checkpoint."""
     import main as app_main
 
     company_name, role = _parse_company_role_from_title(session_row.title)
     resume_text = ""
+    job_description = ""
 
     if app_main.is_ready():
         try:
@@ -100,10 +104,19 @@ async def _load_session_context(session_row: ChatSession) -> tuple[str, str, str
                 company_name = snapshot.values.get("company_name") or company_name
                 role = snapshot.values.get("role") or role
                 resume_text = snapshot.values.get("resume_text") or ""
+                job_description = snapshot.values.get("job_description") or ""
         except Exception as e:
             logger.warning("Could not read checkpoint context for %s: %s", session_row.id, e)
 
-    return company_name, role, resume_text
+    return company_name, role, resume_text, job_description
+
+
+def _unpack_session_context(ctx: tuple[str, ...]) -> tuple[str, str, str, str]:
+    company_name = ctx[0] if len(ctx) > 0 else "Target Company"
+    role = ctx[1] if len(ctx) > 1 else "Software Engineer"
+    resume_text = ctx[2] if len(ctx) > 2 else ""
+    job_description = ctx[3] if len(ctx) > 3 else ""
+    return company_name, role, resume_text, job_description
 
 
 async def _get_owned_interview(
@@ -267,7 +280,9 @@ async def start_interview(
     if not session_row:
         raise HTTPException(status_code=404, detail="Session not found.")
 
-    company_name, role, resume_text = await _load_session_context(session_row)
+    company_name, role, resume_text, job_description = _unpack_session_context(
+        await _load_session_context(session_row)
+    )
 
     # Fetch recent questions asked to this user in prior interviews so each interview feels fresh.
     recent_q_rows = await db.scalars(
@@ -289,6 +304,7 @@ async def start_interview(
             body.interview_type,
             avoid_questions,
             body.difficulty,
+            job_description,
         )
         projects, audio_b64 = await asyncio.gather(
             asyncio.to_thread(ie.extract_resume_projects, resume_text),
@@ -385,7 +401,9 @@ async def submit_interview_answer(
         raise HTTPException(status_code=400, detail="No active question found.")
     active_turn = turns[-1]
 
-    company_name, role, resume_text = await _load_session_context(interview.session)
+    company_name, role, resume_text, job_description = _unpack_session_context(
+        await _load_session_context(interview.session)
+    )
     interview_type = interview.interview_type
     difficulty = interview.difficulty or "medium"
     active_turn_id = active_turn.id
@@ -461,6 +479,7 @@ async def submit_interview_answer(
             avoid_questions,
             difficulty,
             was_interrupted,
+            job_description,
         )
     except ie.ProviderRateLimitError as e:
         logger.warning("Interview evaluation rate-limited for %s: %s", interview_id, e)
@@ -596,7 +615,7 @@ async def finish_interview(
     if interview.status == "completed":
         return _serialize_report(interview)
 
-    company_name, role, _ = await _load_session_context(interview.session)
+    company_name, role, _, _ = _unpack_session_context(await _load_session_context(interview.session))
     return await _finalize_interview(db, interview, company_name, role)
 
 

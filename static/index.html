@@ -1366,7 +1366,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
     padding: 12px 16px;
     border-top: 1px solid var(--border);
     flex-shrink: 0;
@@ -1374,6 +1375,32 @@
   .dsa-editor-note {
     font-size: 12px;
     color: var(--text-muted);
+  }
+  .dsa-editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dsa-test-results {
+    margin: 0 16px 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    font-size: 12.5px;
+    line-height: 1.45;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .dsa-test-results.pass {
+    border-color: rgba(60, 201, 142, 0.45);
+    background: rgba(60, 201, 142, 0.08);
+    color: var(--success);
+  }
+  .dsa-test-results.fail {
+    border-color: rgba(240, 106, 106, 0.45);
+    background: rgba(240, 106, 106, 0.08);
+    color: #FFB4B4;
   }
 
   .chat-scroll-area {
@@ -1566,6 +1593,62 @@
     transition: color 0.15s;
   }
   .msg-action-btn:hover { color: var(--text-primary); }
+  .msg-action-btn.fb-btn.active-up { color: var(--success); }
+  .msg-action-btn.fb-btn.active-down { color: var(--danger); }
+
+  .setup-jd-textarea {
+    width: 100%;
+    min-height: 58px;
+    max-height: 120px;
+    resize: vertical;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .setup-jd-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .setup-jd-textarea::placeholder { color: var(--text-muted); }
+
+  @media print {
+    body, .app-shell, #main-viewport, .view-panel, #view-interview {
+      background: #FFFFFF !important;
+      color: #14213D !important;
+      height: auto !important;
+      overflow: visible !important;
+      display: block !important;
+    }
+    #sidebar, .top-bar, .verify-email-banner, #iv-briefing, #iv-stage,
+    .iv-report-header button, .iv-report-header .btn-action-small {
+      display: none !important;
+    }
+    #iv-report-view {
+      display: block !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .iv-stat-box, .iv-report-card, .iv-report-turn, .iv-turn-box {
+      background: #FFFFFF !important;
+      color: #14213D !important;
+      border-color: #D5DAE3 !important;
+      box-shadow: none !important;
+      break-inside: avoid;
+    }
+    .iv-stat-box .val, .iv-report-header h2, .iv-report-card h3, .iv-report-turn-q {
+      color: #14213D !important;
+    }
+    .iv-report-card p, .iv-turn-box, .iv-fb-metrics, .iv-proctor-log {
+      color: #334155 !important;
+    }
+  }
 
   /* Docked Chat Composer (prevents overlap over message/DSA cards) */
   .composer-fixed-bottom {
@@ -1703,16 +1786,34 @@
     border-color: var(--border-strong);
   }
 
-  /* Typing dots */
-  .typing-wave { display: flex; gap: 4px; padding: 6px 0; }
-  .typing-wave span {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: var(--text-muted);
-    animation: wavePulse 1s infinite ease-in-out;
+  /* Claude-style Thinking indicator */
+  .thinking-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 14px;
+    color: var(--text-muted);
+    font-weight: 500;
   }
-  .typing-wave span:nth-child(2) { animation-delay: 0.15s; }
-  .typing-wave span:nth-child(3) { animation-delay: 0.3s; }
-  @keyframes wavePulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+  .thinking-label {
+    background: linear-gradient(90deg, #9AA5B8 0%, #EEF1F6 50%, #9AA5B8 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: thinkingBlink 1.4s ease-in-out infinite;
+  }
+  .thinking-timer {
+    font-size: 12px;
+    color: var(--text-muted);
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+  }
+  @keyframes thinkingBlink {
+    0%, 100% { opacity: 0.45; background-position: 100% 50%; }
+    50% { opacity: 1; background-position: 0% 50%; }
+  }
 
   .error-text {
     background: var(--danger-soft);
@@ -2539,6 +2640,44 @@
     gap: 10px;
   }
   .home-insight-card h3 { font-size: 17px; color: var(--text-primary); }
+  .home-trend-svg-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .home-trend-svg-wrap svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .home-trend-legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .home-legend-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+  .home-dsa-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+  .home-dsa-badge.due {
+    color: var(--warning);
+    border-color: rgba(245, 184, 65, 0.45);
+    background: var(--warning-soft);
+  }
   .home-insight-list {
     list-style: none;
     padding-left: 0;
@@ -2931,12 +3070,16 @@
 
   @media (prefers-reduced-motion: reduce) {
     .auth-boot-spinner,
-    .typing-wave span,
+    .thinking-label,
     .view-panel.view-entering,
     .iv-record-btn.recording,
     .role-doodle-svg path,
     .hr-skel::after {
       animation: none !important;
+    }
+    .thinking-label {
+      color: var(--text-muted);
+      -webkit-text-fill-color: currentColor;
     }
     *:active {
       transform: none !important;
@@ -3297,6 +3440,23 @@
 
         <div class="home-stats-grid" id="home-stats-grid"></div>
 
+        <div class="home-insight-grid" id="home-progress-grid" style="display:none;">
+          <div class="home-insight-card" id="home-trend-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h3>Score over time</h3>
+              <div class="home-trend-legend">
+                <span><span class="home-legend-dot" style="background:#5B8CFF;"></span>Overall</span>
+                <span><span class="home-legend-dot" style="background:#3CC98E;"></span>Answers</span>
+              </div>
+            </div>
+            <div class="home-trend-svg-wrap" id="home-trend-svg-wrap"></div>
+          </div>
+          <div class="home-insight-card" id="home-dsa-card">
+            <h3>DSA spaced repetition</h3>
+            <ul class="home-insight-list" id="home-dsa-list"></ul>
+          </div>
+        </div>
+
         <div class="home-insight-grid" id="home-insight-grid" style="display:none;">
           <div class="home-insight-card">
             <h3>What needs work</h3>
@@ -3353,6 +3513,11 @@
         </div>
 
         <div class="auth-field">
+          <label for="job-desc">Job description <span style="color:var(--text-muted); font-weight:400;">(optional)</span></label>
+          <textarea id="job-desc" class="setup-jd-textarea" rows="2" maxlength="6000" placeholder="Paste the job description to check resume match and tailor questions..."></textarea>
+        </div>
+
+        <div class="auth-field">
           <label>Practice Mode</label>
           <div class="mode-selector-grid">
             <button type="button" class="mode-card-btn active" id="mode-chat-btn">
@@ -3373,6 +3538,9 @@
               <option value="mixed">Mixed (Tech + HR)</option>
               <option value="technical">Technical &amp; Design</option>
               <option value="behavioral">HR / Teamwork</option>
+              <option value="system_design">System Design</option>
+              <option value="ml_genai">ML &amp; GenAI Concepts</option>
+              <option value="sql">SQL &amp; Databases</option>
             </select>
           </div>
           <div class="auth-field">
@@ -3431,11 +3599,15 @@
             </div>
           </div>
           <div class="dsa-editor-body">
-            <textarea id="dsa-code-editor" spellcheck="false" placeholder="// Write your solution here, then click Submit for review..."></textarea>
+            <textarea id="dsa-code-editor" spellcheck="false" placeholder="// Write your solution here, then click Run Tests or Submit for review..."></textarea>
           </div>
+          <div class="dsa-test-results" id="dsa-test-results" style="display:none;" role="status"></div>
           <div class="dsa-editor-footer">
-            <span class="dsa-editor-note">Sends code to chat for feedback (no execution).</span>
-            <button type="button" class="btn-action-small primary" id="dsa-submit-review-btn">Submit for review</button>
+            <span class="dsa-editor-note" id="dsa-editor-note">Python runs safely in-browser via Pyodide.</span>
+            <div class="dsa-editor-actions">
+              <button type="button" class="btn-action-small" id="dsa-run-tests-btn">Run Tests</button>
+              <button type="button" class="btn-action-small primary" id="dsa-submit-review-btn">Submit for review</button>
+            </div>
           </div>
         </aside>
       </div>
@@ -3455,10 +3627,10 @@
             </div>
 
             <div class="iv-rules-box">
-              <h4>Quick Rules</h4>
+              <h4>Camera Coaching Tips</h4>
               <ul>
-                <li>Keep your face centered in the camera.</li>
-                <li>Stay on this tab — leaving over 3s lowers Focus.</li>
+                <li>Keep steady eye contact toward the camera.</li>
+                <li>Sit centered with your head and shoulders framed cleanly.</li>
                 <li>Speak clearly or tap Interrupt anytime to reply.</li>
               </ul>
             </div>
@@ -3470,6 +3642,9 @@
                   <option value="mixed">Mixed (Tech + HR)</option>
                   <option value="technical">Technical &amp; Design</option>
                   <option value="behavioral">HR / Teamwork</option>
+                  <option value="system_design">System Design</option>
+                  <option value="ml_genai">ML &amp; GenAI Concepts</option>
+                  <option value="sql">SQL &amp; Databases</option>
                 </select>
               </div>
               <div class="auth-field">
@@ -3535,8 +3710,8 @@
           <span class="iv-pill timer" id="iv-timer-pill">00:00</span>
           <span class="iv-pill" id="iv-difficulty-pill">MEDIUM</span>
           <span class="iv-pill rec" id="iv-rec-pill">● REC</span>
-          <span class="iv-pill" id="iv-integrity-pill">Focus: 100%</span>
-          <span class="iv-proctor-status" id="iv-proctor-status">Checking camera...</span>
+          <span class="iv-pill" id="iv-integrity-pill">Presence: 100%</span>
+          <span class="iv-proctor-status" id="iv-proctor-status">Starting camera coach...</span>
         </div>
         <div class="iv-header-actions">
           <button type="button" class="btn-action-small" id="iv-transcript-toggle-btn">Transcript (0)</button>
@@ -3756,6 +3931,9 @@
             <option value="mixed">Mixed</option>
             <option value="technical">Technical</option>
             <option value="behavioral">Behavioral</option>
+            <option value="system_design">System Design</option>
+            <option value="ml_genai">ML &amp; GenAI Concepts</option>
+            <option value="sql">SQL &amp; Databases</option>
           </select>
         </div>
         <div class="auth-field">
@@ -3882,6 +4060,9 @@
   const homeRefreshBtn = document.getElementById("home-refresh-btn");
   const homeBackBtn = document.getElementById("home-back-btn");
   const homeStatsGrid = document.getElementById("home-stats-grid");
+  const homeProgressGrid = document.getElementById("home-progress-grid");
+  const homeTrendSvgWrap = document.getElementById("home-trend-svg-wrap");
+  const homeDsaList = document.getElementById("home-dsa-list");
   const homeInsightGrid = document.getElementById("home-insight-grid");
   const homeLaggingList = document.getElementById("home-lagging-list");
   const homeImproveList = document.getElementById("home-improve-list");
@@ -3933,6 +4114,7 @@
 
   const companyInput = document.getElementById("company");
   const roleInput = document.getElementById("role");
+  const jobDescInput = document.getElementById("job-desc");
   const resumeInput = document.getElementById("resume");
   const resumeDropBox = document.getElementById("resume-drop-box");
   const resumeLabel = document.getElementById("resume-label");
@@ -3954,7 +4136,13 @@
   const dsaCodeEditor = document.getElementById("dsa-code-editor");
   const dsaEditorClearBtn = document.getElementById("dsa-editor-clear-btn");
   const dsaEditorHideBtn = document.getElementById("dsa-editor-hide-btn");
+  const dsaRunTestsBtn = document.getElementById("dsa-run-tests-btn");
   const dsaSubmitReviewBtn = document.getElementById("dsa-submit-review-btn");
+  const dsaTestResults = document.getElementById("dsa-test-results");
+  const dsaEditorNote = document.getElementById("dsa-editor-note");
+  let activeDsaContext = null;
+  let pyodideWorker = null;
+  let dsaTestBusy = false;
 
   const SUGGESTIONS = [
     "Give me a DSA question",
@@ -5076,14 +5264,17 @@
         homePastList.innerHTML = Array.from({ length: 2 }, () => `<div class="hr-skel hr-skel-row" aria-hidden="true"></div>`).join("");
       }
       const recentSubset = sessionsCache.slice(0, 8);
-      const lists = await Promise.all(
-        recentSubset.map(async (s) => {
-          const r = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(s.id)}/interviews`);
-          if (!r.ok) return [];
-          const items = await r.json();
-          return items.map((it) => ({ ...it, session_id: it.session_id || s.id, sessionTitle: s.title }));
-        })
-      );
+      const [lists, progress] = await Promise.all([
+        Promise.all(
+          recentSubset.map(async (s) => {
+            const r = await authFetch(`${API_BASE}/sessions/${encodeURIComponent(s.id)}/interviews`);
+            if (!r.ok) return [];
+            const items = await r.json();
+            return items.map((it) => ({ ...it, session_id: it.session_id || s.id, sessionTitle: s.title }));
+          })
+        ),
+        authFetch(`${API_BASE}/progress/summary`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
       const allPast = lists
         .flat()
         .sort((a, b) => new Date(b.started_at || 0) - new Date(a.started_at || 0));
@@ -5099,9 +5290,105 @@
         return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
       };
 
+      function renderHomeTrendAndDsa(prog) {
+        if (!homeProgressGrid) return;
+        const series = prog?.score_series || [];
+        const reviews = prog?.dsa_reviews || [];
+        const rec = prog?.recommended_dsa;
+        if (!series.length && !reviews.length && !rec) {
+          homeProgressGrid.style.display = "none";
+          return;
+        }
+        if (homeTrendSvgWrap) {
+          if (series.length < 2) {
+            homeTrendSvgWrap.innerHTML = `<div style="font-size:13px; color:var(--text-secondary); padding:14px 4px;">Complete at least 2 scored mock interviews to see your score trend chart.</div>`;
+          } else {
+            const w = 420;
+            const h = 148;
+            const px = 26;
+            const py = 16;
+            const innerW = w - px * 2;
+            const innerH = h - py * 2;
+            const xAt = (idx) => (series.length === 1 ? px + innerW / 2 : px + (idx * innerW) / (series.length - 1));
+            const yAt = (val) => py + innerH - (Math.max(0, Math.min(100, Number(val) || 0)) / 100) * innerH;
+            const overallPts = series.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.overall).toFixed(1)}`).join(" ");
+            const ansSeries = series.filter((p) => p.correctness !== null && p.correctness !== undefined);
+            const ansPts = series
+              .map((p, i) => (p.correctness !== null && p.correctness !== undefined ? `${xAt(i).toFixed(1)},${yAt(p.correctness).toFixed(1)}` : null))
+              .filter(Boolean)
+              .join(" ");
+            const dots = series
+              .map((p, i) => {
+                const dt = p.date ? new Date(p.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : `#${i + 1}`;
+                return `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(p.overall).toFixed(1)}" r="4" fill="#5B8CFF"><title>${escapeHtml(dt)}: Overall ${p.overall}%</title></circle>`;
+              })
+              .join("");
+            const gridLines = [25, 50, 75, 100]
+              .map((pct) => {
+                const yy = yAt(pct).toFixed(1);
+                return `<line x1="${px}" y1="${yy}" x2="${w - px}" y2="${yy}" stroke="rgba(154,165,184,0.16)" stroke-dasharray="3 3"/><text x="2" y="${Number(yy) + 4}" font-size="10" fill="#9AA5B8">${pct}</text>`;
+              })
+              .join("");
+            homeTrendSvgWrap.innerHTML = `
+              <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Mock interview scores over time">
+                ${gridLines}
+                ${ansSeries.length >= 2 ? `<polyline fill="none" stroke="#3CC98E" stroke-width="2" stroke-dasharray="4 3" points="${ansPts}"/>` : ""}
+                <polyline fill="none" stroke="#5B8CFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${overallPts}"/>
+                ${dots}
+              </svg>
+            `;
+          }
+        }
+        if (homeDsaList) {
+          homeDsaList.innerHTML = "";
+          const launchDsaTopic = async (promptText) => {
+            const targetSession = sessionsCache[0];
+            if (targetSession) {
+              await openSessionById(targetSession.id, targetSession.title);
+              await sendMessage(promptText);
+            } else {
+              showView("setup");
+            }
+          };
+          if (rec && rec.topic) {
+            const li = document.createElement("li");
+            li.className = "home-weak-item";
+            li.innerHTML = `
+              <div class="home-weak-item-text">
+                <div><strong>Recommended: ${escapeHtml(rec.topic)} (${escapeHtml(rec.difficulty || "Medium")})</strong></div>
+                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">${escapeHtml(rec.reason || "Adaptive pick")}</div>
+              </div>
+              <button type="button" class="btn-action-small primary home-practise-btn">Practise</button>
+            `;
+            li.querySelector(".home-practise-btn").addEventListener("click", () => launchDsaTopic("Recommended for you"));
+            homeDsaList.appendChild(li);
+          }
+          reviews.slice(0, 3).forEach((rev) => {
+            const li = document.createElement("li");
+            li.className = "home-weak-item";
+            li.innerHTML = `
+              <div class="home-weak-item-text">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong>${escapeHtml(rev.topic)}</strong>
+                  <span class="home-dsa-badge ${rev.is_due ? "due" : ""}">${escapeHtml(rev.status_label)}</span>
+                </div>
+                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">${rev.attempts} practice round${rev.attempts === 1 ? "" : "s"}</div>
+              </div>
+              <button type="button" class="btn-action-small home-practise-btn">Review</button>
+            `;
+            li.querySelector(".home-practise-btn").addEventListener("click", () =>
+              launchDsaTopic(`Give me a ${rev.last_difficulty || "Medium"} ${rev.topic} DSA problem`)
+            );
+            homeDsaList.appendChild(li);
+          });
+        }
+        homeProgressGrid.style.display = "grid";
+      }
+
       if (scored.length === 0) {
         homeStatsGrid.innerHTML = "";
         homeInsightGrid.style.display = "none";
+        renderHomeTrendAndDsa(progress);
         renderHomeEmptyMessage(
           allPast.length === 0
             ? "No mock interviews recorded yet."
@@ -5116,24 +5403,27 @@
           communication: avg("communication_score"),
           integrity: avg("integrity_score"),
         };
+        const streakDays = progress?.streak_days ?? 0;
         const statAttr = (val, suffix = "") =>
           val !== null && val !== undefined ? `data-count="${val}" data-suffix="${suffix}"` : "";
         homeStatsGrid.innerHTML = `
+          <div class="iv-stat-box"><div class="label">Practice Streak</div><div class="val good" ${statAttr(streakDays, "d")}>${streakDays}d</div></div>
           <div class="iv-stat-box"><div class="label">Scored Mocks</div><div class="val" ${statAttr(scored.length)}>${scored.length}</div></div>
           <div class="iv-stat-box"><div class="label">Avg Overall</div><div class="val mid" ${statAttr(avgs.overall, "%")}>${avgs.overall ?? "-"}%</div></div>
           <div class="iv-stat-box"><div class="label">Answers</div><div class="val" ${statAttr(avgs.correctness, "%")}>${avgs.correctness ?? "-"}%</div></div>
           <div class="iv-stat-box"><div class="label">Confidence</div><div class="val" ${statAttr(avgs.confidence, "%")}>${avgs.confidence ?? "-"}%</div></div>
           <div class="iv-stat-box"><div class="label">Speaking</div><div class="val" ${statAttr(avgs.communication, "%")}>${avgs.communication ?? "-"}%</div></div>
-          <div class="iv-stat-box"><div class="label">Focus</div><div class="val" ${statAttr(avgs.integrity ?? 100, "%")}>${avgs.integrity ?? 100}%</div></div>
+          <div class="iv-stat-box"><div class="label">Presence</div><div class="val" ${statAttr(avgs.integrity ?? 100, "%")}>${avgs.integrity ?? 100}%</div></div>
         `;
         animateHomeScoresOnce();
+        renderHomeTrendAndDsa(progress);
 
         // Identify lagging dimensions from real average scores and attach targeted practice focus
         const dimPairs = [
           ["Answers & Depth", avgs.correctness, "Share clear design choices, edge cases, and real results.", "technical"],
           ["Speaking Confidence", avgs.confidence, "Speak at a steady pace and cut down long pauses.", "behavioral"],
           ["Clear Speaking", avgs.communication, "Use fewer filler words like 'um' and keep points short.", "mixed"],
-          ["Camera & Tab Focus", avgs.integrity, "Keep your face in view and stay on this tab during practice.", "mixed"],
+          ["Camera Presence", avgs.integrity, "Keep steady eye contact and stay centered in frame.", "mixed"],
         ].filter((d) => d[1] !== null && d[1] !== undefined);
         dimPairs.sort((a, b) => a[1] - b[1]);
 
@@ -5487,7 +5777,7 @@
       if (msgs.length === 0) {
         renderChatEmptyState(title);
       } else {
-        msgs.forEach((m) => addMessage(m.role === "user" ? "user" : "ai", m.content, { agent: m.agent }));
+        msgs.forEach((m) => addMessage(m.role === "user" ? "user" : "ai", m.content, { agent: m.agent, messageId: m.id, rating: m.rating }));
         const lastMsg = msgs[msgs.length - 1];
         if (lastMsg && lastMsg.role !== "user") {
           const restoredChips = inferDsaChipsFromMessage(lastMsg.content);
@@ -5556,6 +5846,8 @@
       const form = new FormData();
       form.append("company_name", company);
       form.append("role", role);
+      const jdText = (jobDescInput?.value || "").trim();
+      if (jdText) form.append("job_description", jdText);
       if (file) form.append("resume", file);
 
       const res = await authFetch(`${API_BASE}/session`, { method: "POST", body: form });
@@ -5617,7 +5909,13 @@
     setupError.style.display = "none";
     topActions.style.display = "none";
     setDsaSplitOpen(false);
+    activeDsaContext = null;
     if (dsaCodeEditor) dsaCodeEditor.value = "";
+    if (dsaTestResults) {
+      dsaTestResults.style.display = "none";
+      dsaTestResults.textContent = "";
+      dsaTestResults.className = "dsa-test-results";
+    }
     syncSubmitReviewBtn();
   }
 
@@ -5625,10 +5923,169 @@
     viewChat?.classList.toggle("has-dsa-split", Boolean(open));
   }
 
-  function syncSubmitReviewBtn() {
-    if (!dsaSubmitReviewBtn) return;
-    dsaSubmitReviewBtn.disabled = busy || !(dsaCodeEditor?.value || "").trim() || Boolean(inputEl?.disabled);
+  function selectActiveDsaContext(parsedDsa) {
+    const title = parsedDsa?.title || "DSA Challenge";
+    const problemText = [title, parsedDsa?.statement, parsedDsa?.examples, parsedDsa?.constraints].filter(Boolean).join("\n");
+    if (activeDsaContext && activeDsaContext.title === title && activeDsaContext.problemText === problemText) {
+      syncSubmitReviewBtn();
+      return;
+    }
+    activeDsaContext = {
+      title,
+      problemText,
+      solutionCode: parsedDsa?.solution || "",
+      cachedTests: null,
+      lastTestSummary: null,
+      lastCodeSnap: "",
+    };
+    if (dsaTestResults) {
+      dsaTestResults.style.display = "none";
+      dsaTestResults.textContent = "";
+      dsaTestResults.className = "dsa-test-results";
+    }
+    syncSubmitReviewBtn();
   }
+
+  function syncSubmitReviewBtn() {
+    const hasCode = Boolean((dsaCodeEditor?.value || "").trim());
+    const disabledAll = busy || Boolean(inputEl?.disabled);
+    if (dsaSubmitReviewBtn) {
+      dsaSubmitReviewBtn.disabled = disabledAll || !hasCode;
+    }
+    if (dsaRunTestsBtn) {
+      const isPy = (dsaLangSelect?.value || "python") === "python";
+      dsaRunTestsBtn.style.display = isPy ? "inline-flex" : "none";
+      dsaRunTestsBtn.disabled = dsaTestBusy || !activeDsaContext || !hasCode || Boolean(inputEl?.disabled);
+    }
+    if (dsaEditorNote) {
+      const isPy = (dsaLangSelect?.value || "python") === "python";
+      dsaEditorNote.textContent = isPy
+        ? "Python runs safely in-browser via Pyodide."
+        : "Switch language to Python for in-browser tests, or submit for AI review.";
+    }
+  }
+
+  function runPyodideInWorker(code, fnName, cases) {
+    return new Promise((resolve, reject) => {
+      if (!pyodideWorker) {
+        const isLocalOrRender = ["localhost", "127.0.0.1", ""].includes(window.location.hostname) ||
+          window.location.hostname.endsWith(".onrender.com");
+        const workerPath = (isLocalOrRender || !API_BASE) ? "/static/pyodide_worker.js" : "./pyodide_worker.js";
+        pyodideWorker = new Worker(workerPath);
+      }
+      const reqId = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
+      const timer = setTimeout(() => {
+        try { pyodideWorker.terminate(); } catch (_) {}
+        pyodideWorker = null;
+        reject(new Error("Execution timed out after 8 seconds (possible infinite loop)."));
+      }, 8000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        if (pyodideWorker) {
+          pyodideWorker.removeEventListener("message", onMsg);
+          pyodideWorker.removeEventListener("error", onErr);
+        }
+      }
+      function onMsg(ev) {
+        if (!ev.data || ev.data.id !== reqId) return;
+        cleanup();
+        if (ev.data.ok) resolve(ev.data.result);
+        else reject(new Error(ev.data.error || "Python runner error."));
+      }
+      function onErr(ev) {
+        cleanup();
+        try { pyodideWorker.terminate(); } catch (_) {}
+        pyodideWorker = null;
+        reject(new Error(ev?.message || "Failed to start Python runner."));
+      }
+      pyodideWorker.addEventListener("message", onMsg);
+      pyodideWorker.addEventListener("error", onErr);
+      pyodideWorker.postMessage({ id: reqId, code, fnName, cases });
+    });
+  }
+
+  async function runPythonDsaTests() {
+    const code = (dsaCodeEditor?.value || "").trim();
+    if (!code || !activeDsaContext || dsaTestBusy) return;
+    dsaTestBusy = true;
+    syncSubmitReviewBtn();
+    if (dsaRunTestsBtn) dsaRunTestsBtn.textContent = "Running...";
+    if (dsaTestResults) {
+      dsaTestResults.style.display = "block";
+      dsaTestResults.className = "dsa-test-results";
+      dsaTestResults.textContent = "Preparing test cases and loading Python runner (first run takes a few seconds)...";
+    }
+    try {
+      if (!activeDsaContext.cachedTests) {
+        const res = await authFetch(`${API_BASE}/dsa/test-cases`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: activeDsaContext.title || "",
+            problem_text: activeDsaContext.problemText || "",
+            solution_code: activeDsaContext.solutionCode || "",
+          }),
+        });
+        if (!res.ok) throw new Error(await readError(res, "Could not prepare test cases."));
+        activeDsaContext.cachedTests = await res.json();
+      }
+      const suite = activeDsaContext.cachedTests;
+      if (!suite.cases || !suite.cases.length) {
+        const reason = suite.unsupported_reason || "No runnable test cases available for this problem.";
+        if (dsaTestResults) {
+          dsaTestResults.className = "dsa-test-results";
+          dsaTestResults.textContent = `${reason} You can still click Submit for review.`;
+        }
+        return;
+      }
+
+      const runRes = await runPyodideInWorker(code, suite.fn_name, suite.cases);
+      if (runRes.error) {
+        activeDsaContext.lastTestSummary = `Syntax/Runtime error: ${runRes.error}`;
+        activeDsaContext.lastCodeSnap = code;
+        if (dsaTestResults) {
+          dsaTestResults.className = "dsa-test-results fail";
+          dsaTestResults.textContent = activeDsaContext.lastTestSummary;
+        }
+        return;
+      }
+
+      const { passed, total, failures } = runRes;
+      if (passed === total) {
+        activeDsaContext.lastTestSummary = `Passed ${passed}/${total} tests.`;
+        activeDsaContext.lastCodeSnap = code;
+        if (dsaTestResults) {
+          dsaTestResults.className = "dsa-test-results pass";
+          dsaTestResults.textContent = `Passed all ${passed}/${total} tests ✓`;
+        }
+      } else {
+        const first = failures[0] || {};
+        const detail = first.error
+          ? `Case #${first.index || 1} (${first.input || ""}) raised ${first.error}`
+          : `Case #${first.index || 1} (${first.input || ""}): expected ${first.expected}, got ${first.actual}`;
+        activeDsaContext.lastTestSummary = `Passed ${passed}/${total} tests. Failing case: ${detail}`;
+        activeDsaContext.lastCodeSnap = code;
+        if (dsaTestResults) {
+          dsaTestResults.className = "dsa-test-results fail";
+          dsaTestResults.textContent = activeDsaContext.lastTestSummary;
+        }
+      }
+    } catch (err) {
+      if (err instanceof AuthError) return;
+      if (dsaTestResults) {
+        dsaTestResults.className = "dsa-test-results fail";
+        dsaTestResults.textContent = err.message || "Could not run Python tests.";
+      }
+    } finally {
+      dsaTestBusy = false;
+      if (dsaRunTestsBtn) dsaRunTestsBtn.textContent = "Run Tests";
+      syncSubmitReviewBtn();
+    }
+  }
+
+  dsaLangSelect?.addEventListener("change", syncSubmitReviewBtn);
+  dsaRunTestsBtn?.addEventListener("click", runPythonDsaTests);
 
   function loadSavedDsaCode() {
     if (!dsaCodeEditor) return;
@@ -5668,7 +6125,10 @@
     const code = (dsaCodeEditor?.value || "").trim();
     if (!code || busy) return;
     const lang = dsaLangSelect?.value || "python";
-    sendMessage(`Please review my ${lang} solution for correctness, time/space complexity, and edge cases:\n\`\`\`${lang}\n${code}\n\`\`\``);
+    const testNote = (activeDsaContext && activeDsaContext.lastTestSummary && activeDsaContext.lastCodeSnap === code)
+      ? `\n\nIn-browser test result: ${activeDsaContext.lastTestSummary}`
+      : "";
+    sendMessage(`Please review my ${lang} solution for correctness, time/space complexity, and edge cases:${testNote}\n\`\`\`${lang}\n${code}\n\`\`\``);
   });
 
   async function deleteCurrentResume() {
@@ -5800,7 +6260,7 @@
   function inferDsaChipsFromMessage(text) {
     const t = String(text || "").trim();
     if (!t) return [];
-    if (/Which topic would you like to practice\?/i.test(t)) return DSA_ALL_TOPICS;
+    if (/Which topic would you like to practice\?/i.test(t)) return ["Recommended for you"].concat(DSA_ALL_TOPICS);
     if (/LeetCode problem or a new one made by me\?/i.test(t)) return ["LeetCode problem", "New question (AI)"];
     if (/^Easy, medium or hard for /i.test(t)) return ["Easy", "Medium", "Hard"];
     const partialDiff = t.match(/I have free LeetCode problems at ([^.]+)\./i);
@@ -5861,33 +6321,172 @@
     syncSubmitReviewBtn();
 
     const typingRow = addTypingIndicator();
+    let streamRow = null;
+    let streamBubble = null;
+    let accumulated = "";
+    let finalPayload = null;
+    let streamError = "";
+
+    function ensureStreamBubble() {
+      if (streamRow) return;
+      typingRow.remove();
+      document.getElementById("chat-empty-state")?.remove();
+      streamRow = document.createElement("div");
+      streamRow.className = "message-row ai";
+      streamRow.innerHTML = `
+        <div class="msg-avatar">HR</div>
+        <div class="msg-body">
+          <div class="msg-bubble"></div>
+        </div>
+      `;
+      streamBubble = streamRow.querySelector(".msg-bubble");
+      messagesContainer.appendChild(streamRow);
+      scrollToBottom();
+    }
+
+    function handleSseEvent(eventName, rawData) {
+      if (!rawData) return;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(rawData);
+      } catch (_) {
+        return;
+      }
+      if (eventName === "status") {
+        const label = typingRow.querySelector(".thinking-label");
+        if (label && parsed.text) label.textContent = parsed.text;
+      } else if (eventName === "chunk") {
+        const delta = typeof parsed.delta === "string" ? parsed.delta : "";
+        if (!delta) return;
+        const nearBottom = (chatScroller.scrollHeight - chatScroller.scrollTop - chatScroller.clientHeight) < 160;
+        ensureStreamBubble();
+        accumulated += delta;
+        if (streamBubble) {
+          streamBubble.innerHTML = renderMarkdownLite(accumulated);
+        }
+        if (nearBottom) scrollToBottom();
+      } else if (eventName === "error") {
+        streamError = parsed.detail || "Something went wrong while generating the answer. Please try again.";
+      } else if (eventName === "done") {
+        finalPayload = parsed;
+      }
+    }
 
     try {
-      const res = await authFetch(`${API_BASE}/chat`, {
+      const res = await authFetch(`${API_BASE}/chat/stream`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
         body: JSON.stringify({ thread_id: requestThreadId, user_input: text }),
       });
 
-      typingRow.remove();
-      if (threadId !== requestThreadId) return;
+      if (threadId !== requestThreadId) {
+        typingRow.remove();
+        streamRow?.remove();
+        return;
+      }
 
       if (!res.ok) {
+        typingRow.remove();
         const detail = await readError(res, `Request failed (${res.status}).`);
         addMessage("ai", detail, { isError: true });
         return;
       }
 
-      const data = await res.json();
-      addMessage("ai", data.final_result, { agent: data.classifier });
-      if (Array.isArray(data.chips) && data.chips.length > 0) {
-        renderChips(data.chips, true);
+      if (!res.body || typeof res.body.getReader !== "function") {
+        const fallback = await res.json();
+        typingRow.remove();
+        addMessage("ai", fallback.final_result, { agent: fallback.classifier, messageId: fallback.message_id });
+        if (Array.isArray(fallback.chips) && fallback.chips.length > 0) {
+          renderChips(fallback.chips, true);
+        }
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let sseBuffer = "";
+
+      function drainSseFrames(flush = false) {
+        sseBuffer = sseBuffer.replace(/\r\n/g, "\n");
+        let sepIdx;
+        while ((sepIdx = sseBuffer.indexOf("\n\n")) !== -1) {
+          const frame = sseBuffer.slice(0, sepIdx);
+          sseBuffer = sseBuffer.slice(sepIdx + 2);
+          parseSseFrame(frame);
+        }
+        if (flush && sseBuffer.trim()) {
+          parseSseFrame(sseBuffer);
+          sseBuffer = "";
+        }
+      }
+
+      function parseSseFrame(frame) {
+        let evName = "message";
+        const dataParts = [];
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event:")) {
+            evName = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataParts.push(line.slice(5).trimStart());
+          }
+        }
+        if (dataParts.length > 0) {
+          handleSseEvent(evName, dataParts.join("\n"));
+        }
+      }
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (threadId !== requestThreadId) {
+          try { await reader.cancel(); } catch (_) {}
+          typingRow.remove();
+          streamRow?.remove();
+          return;
+        }
+        if (value) {
+          sseBuffer += decoder.decode(value, { stream: !done });
+          drainSseFrames(false);
+        }
+        if (done) {
+          sseBuffer += decoder.decode();
+          drainSseFrames(true);
+          break;
+        }
+      }
+
+      typingRow.remove();
+      if (threadId !== requestThreadId) {
+        streamRow?.remove();
+        return;
+      }
+
+      if (streamError) {
+        streamRow?.remove();
+        addMessage("ai", streamError, { isError: true });
+        return;
+      }
+
+      if (finalPayload) {
+        streamRow?.remove();
+        addMessage("ai", finalPayload.final_result, {
+          agent: finalPayload.classifier,
+          messageId: finalPayload.message_id,
+        });
+        if (Array.isArray(finalPayload.chips) && finalPayload.chips.length > 0) {
+          renderChips(finalPayload.chips, true);
+        } else {
+          const inferred = finalPayload.classifier === "dsa" ? inferDsaChipsFromMessage(finalPayload.final_result) : [];
+          if (inferred.length > 0) renderChips(inferred, true);
+        }
+      } else if (accumulated) {
+        streamRow?.remove();
+        addMessage("ai", accumulated);
       } else {
-        const inferred = data.classifier === "dsa" ? inferDsaChipsFromMessage(data.final_result) : [];
-        if (inferred.length > 0) renderChips(inferred, true);
+        addMessage("ai", "Couldn't get a response. Please click Retry.", { isError: true });
       }
     } catch (err) {
       typingRow.remove();
+      streamRow?.remove();
       if (err instanceof AuthError || threadId !== requestThreadId) return;
       addMessage("ai", "Couldn't reach server. Please check your connection.", { isError: true });
     } finally {
@@ -5909,9 +6508,26 @@
     row.innerHTML = `
       <div class="msg-avatar">HR</div>
       <div class="msg-body">
-        <div class="typing-wave"><span></span><span></span><span></span></div>
+        <div class="thinking-status" aria-live="polite">
+          <span class="thinking-label">Thinking...</span>
+          <span class="thinking-timer">0.0s</span>
+        </div>
       </div>
     `;
+    const timerEl = row.querySelector(".thinking-timer");
+    const startedAt = performance.now();
+    const timerId = setInterval(() => {
+      if (!timerEl || !row.isConnected) {
+        clearInterval(timerId);
+        return;
+      }
+      timerEl.textContent = `${((performance.now() - startedAt) / 1000).toFixed(1)}s`;
+    }, 100);
+    const origRemove = row.remove.bind(row);
+    row.remove = () => {
+      clearInterval(timerId);
+      origRemove();
+    };
     messagesContainer.appendChild(row);
     scrollToBottom();
     return row;
@@ -5935,8 +6551,8 @@
       <div class="empty-prompts-grid">
         <button type="button" class="empty-prompt-btn" data-prompt="Give me a DSA question">Practice a DSA problem (choose topic &amp; level)</button>
         <button type="button" class="empty-prompt-btn" data-prompt="Give me a behavioral HR question on teamwork or ownership">Practice a STAR behavioral question</button>
-        <button type="button" class="empty-prompt-btn" data-prompt="Tell me about the company's interview process, culture, and recent news">Research company process &amp; culture</button>
-        <button type="button" class="empty-prompt-btn" data-prompt="Based on my resume, what strengths and gaps should I brush up on for this role?">Check resume gaps &amp; projects to highlight</button>
+        <button type="button" class="empty-prompt-btn" data-prompt="Give me a System Design interview scenario for this role">Practice System Design / ML / SQL round</button>
+        <button type="button" class="empty-prompt-btn" data-prompt="Based on my resume and job description, what matches and what gaps should I fix?">Check resume &amp; JD match</button>
       </div>
     `;
     card.querySelectorAll(".empty-prompt-btn").forEach((btn) => {
@@ -6079,6 +6695,16 @@
         </div>
       `;
     } else if (role === "ai" && !opts.isError && !opts.isSystem) {
+      const fbButtons = opts.messageId
+        ? `
+          <button type="button" class="msg-action-btn fb-btn ${opts.rating === 1 ? "active-up" : ""}" data-rating="1" aria-label="Helpful reply" title="Helpful">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
+          </button>
+          <button type="button" class="msg-action-btn fb-btn ${opts.rating === -1 ? "active-down" : ""}" data-rating="-1" aria-label="Needs improvement" title="Not helpful">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>
+          </button>
+        `
+        : "";
       actionsHtml = `
         <div class="msg-actions">
           <button class="msg-action-btn copy-btn">
@@ -6088,6 +6714,7 @@
             </svg>
             <span>Copy</span>
           </button>
+          ${fbButtons}
         </div>
       `;
     }
@@ -6127,6 +6754,7 @@
         </div>
       `;
       setDsaSplitOpen(true);
+      selectActiveDsaContext(parsedDsa);
     } else {
       contentHtml = `<div class="msg-bubble ${opts.isError ? "error" : ""}">${role === "ai" ? renderMarkdownLite(text) : escapeHtml(text)}</div>`;
     }
@@ -6170,6 +6798,7 @@
     if (openEditorBtn) {
       openEditorBtn.addEventListener("click", () => {
         setDsaSplitOpen(true);
+        selectActiveDsaContext(parsedDsa);
         dsaCodeEditor?.focus();
       });
     }
@@ -6193,6 +6822,26 @@
           copyBtn.querySelector("span").textContent = "Failed";
         }
         setTimeout(() => (copyBtn.querySelector("span").textContent = "Copy"), 1200);
+      });
+    }
+
+    if (opts.messageId) {
+      row.querySelectorAll(".fb-btn[data-rating]").forEach((fbBtn) => {
+        fbBtn.addEventListener("click", async () => {
+          const rating = Number(fbBtn.dataset.rating);
+          try {
+            const res = await authFetch(`${API_BASE}/messages/${encodeURIComponent(opts.messageId)}/feedback`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ rating }),
+            });
+            if (!res.ok) return;
+            row.querySelectorAll(".fb-btn").forEach((b) => {
+              b.classList.remove("active-up", "active-down");
+            });
+            fbBtn.classList.add(rating === 1 ? "active-up" : "active-down");
+          } catch (_) {}
+        });
       });
     }
 

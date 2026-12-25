@@ -37,6 +37,7 @@ DIFFICULTIES: tuple[str, ...] = ("Easy", "Medium", "Hard")
 
 STEP_TOPIC_PROMPT = "Which topic would you like to practice?"
 STEP_SOURCE_PROMPT = "LeetCode problem or a new one made by me?"
+RECOMMENDED_CHIP = "Recommended for you"
 SOURCE_CHIPS: tuple[str, ...] = ("LeetCode problem", "New question (AI)")
 SWITCH_TO_AI_CHIP = "New question (AI)"
 SWITCH_TOPIC_CHIP = "Switch topic"
@@ -118,6 +119,12 @@ def is_random_choice(text: str) -> bool:
     if clean in _RANDOM_WORDS:
         return True
     return any(re.search(rf"\b{re.escape(w)}\b", clean) for w in ("any", "random", "surprise me"))
+
+
+def is_recommended_choice(text: str) -> bool:
+    """Return True when the user selects adaptive 'Recommended for you' DSA mode."""
+    clean = re.sub(r"[^a-z\s]", " ", (text or "").lower()).strip()
+    return clean in ("recommended for you", "recommended", "recommend", "recommend one", "suggest one") or "recommended for you" in clean
 
 
 def normalize_topic(text: str) -> str:
@@ -211,6 +218,46 @@ def pick_random_topic(source: str = "", asked_ids: list[int] | None = None) -> s
         if with_unused:
             return random.choice(with_unused)
     return random.choice(DSA_TOPICS)
+
+
+def pick_adaptive_dsa(
+    progress_items: list[dict] | None = None,
+    asked_ids: list[int] | None = None,
+) -> tuple[str, str, str]:
+    """Choose the highest-value (topic, difficulty, reason) from spaced-repetition history."""
+    progress = list(progress_items or [])
+    due_items = [p for p in progress if p.get("is_due")]
+    if due_items:
+        due_items.sort(key=lambda p: (-int(p.get("weak_count") or 0), p.get("due_in_days", 0)))
+        pick = due_items[0]
+        topic = pick.get("topic") or "Arrays"
+        diff = pick.get("last_difficulty") or "Medium"
+        if int(pick.get("weak_count") or 0) > 0:
+            reason = f"due for spaced review (previously flagged for practice in {topic})"
+        else:
+            reason = f"due for spaced repetition review in {topic}"
+        return topic, diff, reason
+
+    weak_items = [p for p in progress if int(p.get("weak_count") or 0) > 0]
+    if weak_items:
+        weak_items.sort(key=lambda p: -int(p.get("weak_count") or 0))
+        pick = weak_items[0]
+        topic = pick.get("topic") or "Arrays"
+        diff = pick.get("last_difficulty") or "Medium"
+        return topic, diff, f"strengthening weak area in {topic}"
+
+    seen_topics = {p.get("topic") for p in progress if p.get("topic")}
+    starter_order = ["Arrays", "Hashing", "Two Pointers", "Sliding Window", "Stack", "Binary Search", "Trees", "Graphs"]
+    for t in starter_order:
+        if t not in seen_topics and available_difficulties_for_topic(t, asked_ids):
+            avail = available_difficulties_for_topic(t, asked_ids)
+            diff = "Easy" if "Easy" in avail else ("Medium" if "Medium" in avail else avail[0])
+            return t, diff, f"core interview pattern you haven't practised yet ({t})"
+
+    t = pick_random_topic("leetcode", asked_ids)
+    avail = available_difficulties_for_topic(t, asked_ids)
+    diff = avail[0] if avail else "Medium"
+    return t, diff, f"fresh problem in {t}"
 
 
 def build_difficulty_prompt_and_chips(

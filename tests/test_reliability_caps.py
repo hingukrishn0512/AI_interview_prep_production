@@ -120,7 +120,7 @@ def test_interview_answer_rate_limit_returns_503_with_retry():
         client.cookies.set(main.CSRF_COOKIE_NAME, csrf)
         with (
             patch.object(interview_router, "_get_owned_interview", AsyncMock(return_value=fake_interview)),
-            patch.object(interview_router, "_load_session_context", AsyncMock(return_value=("Acme", "SWE", "Resume"))),
+            patch.object(interview_router, "_load_session_context", AsyncMock(return_value=("Acme", "SWE", "Resume", ""))),
             patch.object(interview_router, "_get_cached_projects", return_value=[]),
             patch.object(ie, "evaluate_and_respond", side_effect=ie.ProviderRateLimitError("rate limited")),
         ):

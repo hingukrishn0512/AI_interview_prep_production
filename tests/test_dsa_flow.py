@@ -122,7 +122,8 @@ def test_step_by_step_no_repeats_another_one_and_switch_topic():
         # Step 1: Bare ask -> topic chips
         s1 = graph.invoke({"user_input": "Give me a DSA question", "resume_text": "SWE"}, config=cfg)
         assert s1["pending_dsa_step"] == "topic"
-        assert len(s1["chips"]) == 22
+        assert s1["chips"][0] == "Recommended for you"
+        assert len(s1["chips"]) == 23
 
         # Midway unrelated question -> answers it and does NOT force chips
         mid = graph.invoke({"user_input": "Wait, what is sliding window?"}, config=cfg)

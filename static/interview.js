@@ -124,7 +124,7 @@ function updateCamTag(label, level = "ok") {
 function updateIntegrityBadge(score) {
   const badge = el("iv-integrity-pill");
   if (!badge) return;
-  badge.textContent = `Focus: ${score}%`;
+  badge.textContent = `Presence: ${score}%`;
   badge.classList.toggle("warn", score < 85);
 }
 
@@ -757,15 +757,16 @@ function parseTurnFeedback(rawText) {
 
 function formatProctorEventText(ev) {
   const map = {
-    tab_switch: "You switched to another browser tab",
-    window_blur: "You clicked away from the interview window",
-    face_missing: "Your face was out of camera view",
-    multiple_faces: "More than one face was seen in the camera frame",
-    looking_away: "You looked away from the screen",
-    camera_off: "Your camera was turned off or disconnected",
-    paste_detected: "Text was pasted during the interview",
+    eye_contact: "Try looking steadily at the camera lens when speaking",
+    looking_away: "Try looking steadily at the camera lens when speaking",
+    head_posture: "Sit upright and keep your head level with the screen",
+    framing_off: "Stay centered in frame with head and shoulders visible",
+    face_missing: "Keep your face centered inside the camera frame",
+    tab_switch: "Stay on this tab to keep visual flow smooth",
+    window_blur: "Keep the interview window active while speaking",
+    camera_off: "Camera was paused or turned off",
   };
-  const base = map[ev.event_type] || ev.detail || "Focus notice";
+  const base = ev.detail || map[ev.event_type] || "Camera coaching note";
   const secs = ev.duration_ms ? ` (${Math.max(1, Math.round(ev.duration_ms / 1000))}s)` : "";
   return `${base}${secs}`;
 }
@@ -857,23 +858,31 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
       .join("");
 
     const rawEvents = report.proctor_events || [];
-    const eventsSummary = rawEvents.length > 0
-      ? `${rawEvents.length} focus or camera note${rawEvents.length === 1 ? "" : "s"} recorded.`
-      : "All good — no focus or camera issues detected.";
     const eventsHtml =
       rawEvents.length > 0
         ? rawEvents.map((e) => `<li>${escapeHtml(formatProctorEventText(e))}</li>`).join("")
-        : "<li>Your face stayed visible and you stayed on the interview tab.</li>";
+        : "<li>Great camera presence — steady eye contact, posture, and framing throughout.</li>";
+
+    const roundLabelMap = {
+      mixed: "MIXED (TECH + HR)",
+      technical: "TECHNICAL",
+      behavioral: "BEHAVIORAL",
+      system_design: "SYSTEM DESIGN",
+      ml_genai: "ML & GENAI",
+      sql: "SQL",
+    };
+    const roundTitle = roundLabelMap[report.interview_type] || String(report.interview_type || "mixed").toUpperCase();
 
     panel.innerHTML = `
       <div class="iv-report-header">
         <div>
           <h2>Interview Scorecard</h2>
-          <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(report.interview_type.toUpperCase())} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} practice finished</p>
+          <p style="color:var(--text-secondary); font-size:13px;">${escapeHtml(roundTitle)} • ${escapeHtml((report.difficulty || "medium").toUpperCase())} practice finished</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <span id="iv-rec-save-status" style="font-size:12px; color:var(--text-secondary);"></span>
           <button class="btn-action-small" id="iv-open-records-btn" style="display:none;">View in Records</button>
+          <button class="btn-action-small" id="iv-export-pdf-btn">Export PDF</button>
           <button class="btn-action-small" id="iv-open-home-btn">Past Scores</button>
           <button class="btn-action-small primary" id="iv-try-again-btn">Practice Again</button>
           <button class="btn-action-small" id="iv-back-chat-btn">Back to Chat</button>
@@ -884,7 +893,7 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
         <div class="iv-stat-box"><div class="label">Answers</div><div class="val ${scoreToneClass(report.correctness_score)}">${report.correctness_score ?? "-"}%</div></div>
         <div class="iv-stat-box"><div class="label">Confidence</div><div class="val ${scoreToneClass(report.confidence_score)}">${report.confidence_score ?? "-"}%</div></div>
         <div class="iv-stat-box"><div class="label">Speaking</div><div class="val ${scoreToneClass(report.communication_score)}">${report.communication_score ?? "-"}%</div></div>
-        <div class="iv-stat-box"><div class="label">Focus</div><div class="val ${scoreToneClass(report.integrity_score ?? 100)}">${report.integrity_score ?? 100}%</div></div>
+        <div class="iv-stat-box"><div class="label">Presence</div><div class="val ${scoreToneClass(report.integrity_score ?? 100)}">${report.integrity_score ?? 100}%</div></div>
       </div>
       <div class="iv-report-card">
         <h3>Summary</h3>
@@ -895,7 +904,7 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
         ${turnsHtml}
       </div>
       <div class="iv-report-card">
-        <h3>Focus &amp; Camera Notes</h3>
+        <h3>Camera &amp; Presence Coaching</h3>
         <ul class="iv-proctor-log">${eventsHtml}</ul>
       </div>
     `;
@@ -910,6 +919,9 @@ async function finishAndShowReport(report, completedInterviewId = null, preColle
 
   el("iv-open-home-btn")?.addEventListener("click", () => {
     bridge().showView("home");
+  });
+  el("iv-export-pdf-btn")?.addEventListener("click", () => {
+    window.print();
   });
   bridge().refreshPastInterviews?.();
   el("iv-back-chat-btn")?.addEventListener("click", () => {

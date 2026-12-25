@@ -1,5 +1,5 @@
-// Browser-side webcam + MediaPipe Face Landmarker + tab/focus proctoring.
-// Video frames never leave the user's device; only lightweight event metadata is uploaded.
+// Browser-side webcam + MediaPipe Face Landmarker camera coaching.
+// Video frames never leave the user's device; only lightweight coaching metadata is recorded.
 export class ProctorMonitor {
   constructor({ videoEl, onStatusChange, onFaceState, onWarning, onViolationFlush }) {
     this.videoEl = videoEl;
@@ -15,15 +15,18 @@ export class ProctorMonitor {
     this.pendingEvents = [];
     this.lastEventAt = {};
     this.missingFrames = 0;
-    this.multiFaceFrames = 0;
     this.awayFrames = 0;
+    this.tiltFrames = 0;
+    this.framingFrames = 0;
+    this.totalInspectFrames = 0;
+    this.goodEyeFrames = 0;
+    this.goodPostureFrames = 0;
     this.checkTimer = null;
     this.flushTimer = null;
     this.focusLossTimer = null;
     this.focusLossStartedAt = 0;
     this.lastVideoTime = -1;
 
-    // Count tab/window focus loss only when it lasts longer than 3 seconds
     const scheduleFocusLossCheck = () => {
       if (!this.active) return;
       if (!this.focusLossStartedAt) this.focusLossStartedAt = Date.now();
@@ -33,9 +36,9 @@ export class ProctorMonitor {
         const elapsed = Date.now() - (this.focusLossStartedAt || Date.now());
         if (elapsed < 3000) return;
         if (document.hidden) {
-          this._record("tab_switch", "high", "Switched browser tab for over 3 seconds", elapsed);
+          this._record("tab_switch", "low", "Switched away from practice tab", elapsed);
         } else if (!document.hasFocus()) {
-          this._record("window_blur", "medium", "Interview window lost focus for over 3 seconds", elapsed);
+          this._record("window_blur", "low", "Attention shifted away from interview window", elapsed);
         }
       }, 3100);
     };
@@ -62,9 +65,15 @@ export class ProctorMonitor {
     this._onFocus = () => {
       clearFocusLossCheck();
     };
-    this._onPaste = () => {
-      if (!this.active) return;
-      this._record("paste_detected", "medium", "Clipboard paste detected during interview");
+  }
+
+  getCoachingStats() {
+    if (!this.totalInspectFrames) {
+      return { eyeContactPct: 100, posturePct: 100 };
+    }
+    return {
+      eyeContactPct: Math.round((100 * this.goodEyeFrames) / this.totalInspectFrames),
+      posturePct: Math.round((100 * this.goodPostureFrames) / this.totalInspectFrames),
     };
   }
 
@@ -93,13 +102,13 @@ export class ProctorMonitor {
       videoTrack.addEventListener("ended", () => {
         if (this.active) {
           this.onFaceState({ faces: 0, label: "Camera Disconnected", level: "danger" });
-          this._record("camera_off", "high", "Camera feed disconnected");
+          this._record("camera_off", "medium", "Camera feed disconnected");
         }
       });
       videoTrack.addEventListener("mute", () => {
         if (this.active) {
-          this.onFaceState({ faces: 0, label: "Camera Muted", level: "warn" });
-          this._record("camera_off", "medium", "Camera video track muted");
+          this.onFaceState({ faces: 0, label: "Camera Paused", level: "warn" });
+          this._record("camera_off", "low", "Camera video track paused");
         }
       });
     }
@@ -109,10 +118,9 @@ export class ProctorMonitor {
     document.addEventListener("visibilitychange", this._onVisibility);
     window.addEventListener("blur", this._onBlur);
     window.addEventListener("focus", this._onFocus);
-    document.addEventListener("paste", this._onPaste);
 
-    this.onFaceState({ faces: 1, label: "Camera on • Getting ready...", level: "ok" });
-    this.onStatusChange("Camera and tab check is on", "ok");
+    this.onFaceState({ faces: 1, label: "Camera Coach • Getting ready...", level: "ok" });
+    this.onStatusChange("Camera coach is starting", "ok");
     this._initFaceDetector();
 
     this.checkTimer = setInterval(() => this._inspectFrame(), 450);
@@ -134,18 +142,18 @@ export class ProctorMonitor {
           delegate: "CPU",
         },
         runningMode: "VIDEO",
-        numFaces: 3,
+        numFaces: 2,
         minFaceDetectionConfidence: 0.65,
         minFacePresenceConfidence: 0.65,
         minTrackingConfidence: 0.6,
       });
       if (this.active) {
-        this.onStatusChange("Face and tab check is on", "ok");
+        this.onStatusChange("Camera coach on • Eye contact & framing", "ok");
       }
     } catch (err) {
-      console.warn("MediaPipe FaceLandmarker unavailable, using camera+tab check:", err);
+      console.warn("MediaPipe FaceLandmarker unavailable, using camera check:", err);
       if (this.active) {
-        this.onFaceState({ faces: 1, label: "Camera on • Tab check is on", level: "ok" });
+        this.onFaceState({ faces: 1, label: "Camera On • Basic mode", level: "ok" });
       }
     }
   }
@@ -156,7 +164,7 @@ export class ProctorMonitor {
     const videoTrack = this.stream?.getVideoTracks()?.[0];
     if (!videoTrack || videoTrack.readyState !== "live" || !videoTrack.enabled) {
       this.onFaceState({ faces: 0, label: "Camera Off", level: "danger" });
-      this._record("camera_off", "high", "Camera must stay turned on during the interview");
+      this._record("camera_off", "medium", "Turn your camera back on to get framing feedback");
       return;
     }
 
@@ -168,7 +176,6 @@ export class ProctorMonitor {
       return;
     }
 
-    // Avoid duplicate detection on identical frame timestamp
     const vt = this.videoEl.currentTime;
     if (vt === this.lastVideoTime) return;
     this.lastVideoTime = vt;
@@ -179,55 +186,95 @@ export class ProctorMonitor {
     try {
       const res = this.faceLandmarker.detectForVideo(this.videoEl, performance.now());
       const faces = res?.faceLandmarks || [];
+      if (warmedUp) this.totalInspectFrames += 1;
 
       if (faces.length === 0) {
-        this.multiFaceFrames = 0;
         this.awayFrames = 0;
+        this.tiltFrames = 0;
+        this.framingFrames = 0;
         this.missingFrames += 1;
-        this.onFaceState({ faces: 0, label: "Face Not Visible — Center Camera", level: "warn" });
-        // 7 * 450ms = 3.15s so brief flickers don't count as focus loss
+        this.onFaceState({ faces: 0, label: "Move Into Camera Frame", level: "warn" });
         if (warmedUp && this.missingFrames >= 7) {
-          this._record("face_missing", "medium", "Candidate not visible on camera", this.missingFrames * 450);
+          this._record("framing_off", "low", "Step back into the center of your camera frame", this.missingFrames * 450);
         }
-      } else if (faces.length > 1) {
-        this.missingFrames = 0;
-        this.awayFrames = 0;
-        this.multiFaceFrames += 1;
-        if (this.multiFaceFrames >= 3) {
-          this.onFaceState({ faces: faces.length, label: `${faces.length} Faces Detected`, level: "danger" });
-          if (warmedUp) {
-            this._record("multiple_faces", "high", `${faces.length} faces detected in camera frame`);
-          }
+        return;
+      }
+
+      this.missingFrames = 0;
+      const lm = faces[0];
+      const leftEye = lm[33] || { x: 0.35, y: 0.4 };
+      const rightEye = lm[263] || { x: 0.65, y: 0.4 };
+      const nose = lm[1] || { x: 0.5, y: 0.5 };
+      const forehead = lm[10] || { x: 0.5, y: 0.25 };
+      const chin = lm[152] || { x: 0.5, y: 0.78 };
+
+      const eyeSpan = Math.max(Math.abs(rightEye.x - leftEye.x), 0.05);
+      const midEyeX = (leftEye.x + rightEye.x) / 2;
+      const midEyeY = (leftEye.y + rightEye.y) / 2;
+
+      const yawOffset = Math.abs(nose.x - midEyeX) / eyeSpan;
+      const verticalFaceSpan = Math.max(Math.abs(chin.y - midEyeY), 0.05);
+      const pitchRatio = (nose.y - midEyeY) / verticalFaceSpan;
+      const rollRatio = Math.abs(leftEye.y - rightEye.y) / eyeSpan;
+      const faceHeight = Math.abs(chin.y - forehead.y);
+
+      const eyeContactOff = yawOffset > 0.45 || pitchRatio < 0.14 || pitchRatio > 0.68;
+      const tilted = rollRatio > 0.18;
+      const badFraming = faceHeight > 0.72 || faceHeight < 0.16 || nose.x < 0.2 || nose.x > 0.8;
+
+      if (warmedUp) {
+        if (!eyeContactOff) this.goodEyeFrames += 1;
+        if (!tilted && !badFraming) this.goodPostureFrames += 1;
+      }
+
+      if (eyeContactOff) {
+        this.awayFrames += 1;
+        this.onFaceState({ faces: 1, label: "Coach: Look at Camera", level: "warn" });
+        if (warmedUp && this.awayFrames >= 7) {
+          this._record("eye_contact", "low", "Keep steady eye contact toward the camera lens", this.awayFrames * 450);
         }
       } else {
-        this.missingFrames = 0;
-        this.multiFaceFrames = 0;
+        this.awayFrames = 0;
+      }
 
-        const lm = faces[0];
-        const leftEyeX = lm[33]?.x ?? 0.35;
-        const rightEyeX = lm[263]?.x ?? 0.65;
-        const noseX = lm[1]?.x ?? 0.5;
-        const eyeSpan = Math.max(Math.abs(rightEyeX - leftEyeX), 0.05);
-        const centerOffset = Math.abs(noseX - (leftEyeX + rightEyeX) / 2) / eyeSpan;
-
-        if (centerOffset > 0.48) {
-          this.awayFrames += 1;
-          this.onFaceState({ faces: 1, label: "Look Toward Screen", level: "warn" });
-          // 7 * 450ms = 3.15s before logging looking away
-          if (warmedUp && this.awayFrames >= 7) {
-            this._record("looking_away", "low", "Candidate looking away from screen", this.awayFrames * 450);
-          }
-        } else {
-          this.awayFrames = 0;
-          this.onFaceState({ faces: 1, label: "Camera On • Face Visible", level: "ok" });
+      if (tilted) {
+        this.tiltFrames += 1;
+        if (!eyeContactOff) {
+          this.onFaceState({ faces: 1, label: "Coach: Keep Head Level", level: "warn" });
         }
+        if (warmedUp && this.tiltFrames >= 8) {
+          this._record("head_posture", "low", "Sit upright and keep your head level with the screen", this.tiltFrames * 450);
+        }
+      } else {
+        this.tiltFrames = 0;
+      }
+
+      if (badFraming) {
+        this.framingFrames += 1;
+        const framingTip = faceHeight > 0.72
+          ? "Move slightly back so your head and shoulders fit cleanly"
+          : faceHeight < 0.16
+            ? "Move slightly closer to the camera"
+            : "Sit centered in your camera frame";
+        if (!eyeContactOff && !tilted) {
+          this.onFaceState({ faces: 1, label: "Coach: Center in Frame", level: "warn" });
+        }
+        if (warmedUp && this.framingFrames >= 8) {
+          this._record("framing_off", "low", framingTip, this.framingFrames * 450);
+        }
+      } else {
+        this.framingFrames = 0;
+      }
+
+      if (!eyeContactOff && !tilted && !badFraming) {
+        this.onFaceState({ faces: 1, label: "Great Eye Contact & Framing", level: "ok" });
       }
     } catch (_) {}
   }
 
   _record(event_type, severity, detail, duration_ms = null) {
     const now = Date.now();
-    if (this.lastEventAt[event_type] && now - this.lastEventAt[event_type] < 12000) {
+    if (this.lastEventAt[event_type] && now - this.lastEventAt[event_type] < 14000) {
       return;
     }
     this.lastEventAt[event_type] = now;
@@ -238,7 +285,7 @@ export class ProctorMonitor {
       duration_ms: duration_ms ? Math.round(duration_ms) : null,
     });
     this.onWarning(detail, severity);
-    this.onStatusChange(`Flag: ${detail}`, "warn");
+    this.onStatusChange(`Tip: ${detail}`, "warn");
   }
 
   async flush() {
@@ -262,7 +309,6 @@ export class ProctorMonitor {
     document.removeEventListener("visibilitychange", this._onVisibility);
     window.removeEventListener("blur", this._onBlur);
     window.removeEventListener("focus", this._onFocus);
-    document.removeEventListener("paste", this._onPaste);
     await this.flush();
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
