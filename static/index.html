@@ -2977,6 +2977,13 @@
     font-weight: 500;
     color: var(--text-secondary);
   }
+  .auth-boot-sub {
+    font-size: 13px;
+    color: var(--text-muted);
+    min-height: 18px;
+    text-align: center;
+    padding: 0 20px;
+  }
   /* Step 5: Subtle UI motion, skeletons, press feedback, and #FFC857 SVG doodles */
   .btn-auth-submit,
   .btn-action-small,
@@ -3104,7 +3111,8 @@
 
 <div id="auth-boot-loader" role="status" aria-live="polite">
   <div class="auth-boot-spinner" aria-hidden="true"></div>
-  <div class="auth-boot-text">Signing you in...</div>
+  <div class="auth-boot-text">Loading...</div>
+  <div class="auth-boot-sub"></div>
 </div>
 
 <div class="app-shell auth-checking">
@@ -7019,21 +7027,53 @@
       return;
     }
 
+    const bootText = document.querySelector("#auth-boot-loader .auth-boot-text");
+    const bootSub = document.querySelector("#auth-boot-loader .auth-boot-sub");
+    if (bootText) bootText.textContent = "Loading...";
+    if (bootSub) bootSub.textContent = "";
+
     const bootCtrl = new AbortController();
-    const bootTimer = setTimeout(() => bootCtrl.abort(), 45000);
+    const bootTimer = setTimeout(() => bootCtrl.abort(), 60000);
+    const bootStartedAt = Date.now();
     const bootWakeTimer = setTimeout(() => {
-      const bootText = document.querySelector("#auth-boot-loader .auth-boot-text");
-      if (bootText && document.body.classList.contains("auth-checking")) {
-        bootText.textContent = "Waking server & checking your session...";
+      if (!document.body.classList.contains("auth-checking")) return;
+      if (bootText) bootText.textContent = "Waking up server...";
+      if (bootSub) bootSub.textContent = "Cold starts on free hosting can take 20–40 seconds.";
+    }, 2500);
+    const bootElapsedInterval = setInterval(() => {
+      if (!document.body.classList.contains("auth-checking")) {
+        clearInterval(bootElapsedInterval);
+        return;
       }
-    }, 4000);
+      const secs = Math.floor((Date.now() - bootStartedAt) / 1000);
+      if (secs >= 5 && bootSub) {
+        bootSub.textContent = `Cold starts on free hosting can take 20–40 seconds (${secs}s)...`;
+      }
+    }, 1000);
+
+    async function fetchMeWithColdStartRetry() {
+      const retryStatuses = new Set([502, 503, 504]);
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const res = await fetch(`${API_BASE}/auth/me`, {
+            credentials: fetchCredsMode(),
+            signal: bootCtrl.signal,
+          });
+          if (!retryStatuses.has(res.status) || attempt === 3 || bootCtrl.signal.aborted) {
+            return res;
+          }
+        } catch (err) {
+          if (err?.name === "AbortError" || attempt === 3) throw err;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      return fetch(`${API_BASE}/auth/me`, { credentials: fetchCredsMode(), signal: bootCtrl.signal });
+    }
+
     try {
       const [, meResult] = await Promise.allSettled([
         ensureAuthConfig(),
-        fetch(`${API_BASE}/auth/me`, {
-          credentials: fetchCredsMode(),
-          signal: bootCtrl.signal,
-        }),
+        fetchMeWithColdStartRetry(),
       ]);
 
       if (meResult.status === "fulfilled" && meResult.value.ok) {
@@ -7072,6 +7112,7 @@
     } finally {
       clearTimeout(bootTimer);
       clearTimeout(bootWakeTimer);
+      clearInterval(bootElapsedInterval);
     }
   })();
   window.CoachBridge = {
