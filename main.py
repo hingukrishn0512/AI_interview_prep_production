@@ -597,7 +597,7 @@ def _render_legal_page(title: str, active_slug: str, body_html: str) -> HTMLResp
 def privacy_page():
     body = """
       <h1>HireReady Privacy Policy</h1>
-      <p class="updated">Last updated: December 24, 2026</p>
+      <p class="updated">Last updated: December 26, 2026</p>
       <p>HireReady helps you practise job interviews. This page explains what data we collect, where it is stored, which outside services receive it, how long it is kept, and how you can delete it.</p>
 
       <h2>1. What we collect</h2>
@@ -626,7 +626,7 @@ def privacy_page():
         <li><strong>Tavily:</strong> Receives company and role search queries when researching a company's interview process.</li>
         <li><strong>Microsoft Edge Text-to-Speech (<code>edge-tts</code>):</strong> Receives interviewer question text to generate spoken audio.</li>
         <li><strong>Google Fonts (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>):</strong> Your browser downloads fonts from Google, which sends your IP address and standard browser headers to Google.</li>
-        <li><strong>jsDelivr (<code>cdn.jsdelivr.net</code>) and Google Cloud Storage (<code>storage.googleapis.com</code>):</strong> Your browser downloads the 3D library (Three.js) from jsDelivr and face detection files (MediaPipe) from jsDelivr and Google Cloud Storage, which sends your IP address and browser headers when loading them.</li>
+        <li><strong>jsDelivr (<code>cdn.jsdelivr.net</code>) and Google Cloud Storage (<code>storage.googleapis.com</code>):</strong> Your browser downloads the 3D library (Three.js), the in-browser Python runner (Pyodide), and face detection files (MediaPipe) from jsDelivr and Google Cloud Storage, which sends your IP address and browser headers when loading them.</li>
       </ul>
 
       <h2>4. How long we keep it</h2>
@@ -655,12 +655,12 @@ def privacy_page():
 def terms_page():
     body = """
       <h1>HireReady Terms of Service</h1>
-      <p class="updated">Last updated: December 24, 2026</p>
+      <p class="updated">Last updated: December 26, 2026</p>
       <p>By using HireReady, you agree to these short terms:</p>
       <ol>
         <li><strong>Practice tool only:</strong> HireReady provides AI-generated interview coaching, coding practice, and feedback. We do not guarantee accuracy, job offers, or interview results. Always review AI code and advice yourself.</li>
         <li><strong>Your account and content:</strong> Keep your sign-in details safe. You keep ownership of your resume, answers, and recordings, and give HireReady permission to send them to the services listed in our <a href="/privacy">Privacy Policy</a> strictly to run your practice sessions. Only upload content you have the right to share.</li>
-        <li><strong>Fair usage limits:</strong> To keep HireReady free and reliable, limits apply (up to 150 chat messages per day, 10 messages per minute, 10 new sessions per hour, 20 video uploads per hour, plus sign-in and voice limits). Do not abuse, scrape, or overload the service.</li>
+        <li><strong>Fair usage limits:</strong> To keep HireReady free and reliable, limits apply (up to 150 chat messages per day, 10 messages per minute, 10 new sessions per hour, 20 video uploads per hour, plus a shared daily service AI cap, sign-in limits, and voice limits). Do not abuse, scrape, or overload the service.</li>
         <li><strong>Availability:</strong> HireReady is provided as is. Features and daily limits may change, pause, or stop at any time.</li>
         <li><strong>Account removal:</strong> You can delete your account anytime in <strong>Account settings</strong>. We may suspend accounts that abuse the service or try to bypass limits.</li>
         <li><strong>Contact:</strong> Questions about these terms? Email <a href="mailto:solankikrishn965@gmail.com">solankikrishn965@gmail.com</a>.</li>
